@@ -1,0 +1,60 @@
+[project]
+name = "mathillustrator"
+version = "0.1.0"
+description = "Explore new mathematics in marimo by writing only the definition of an object."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Simone Conradi" }]
+keywords = ["marimo", "mathematics", "visualization", "dynamical systems", "complex analysis", "fractals", "notebook"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
+    "Intended Audience :: Science/Research",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Mathematics",
+    "Topic :: Scientific/Engineering :: Visualization",
+]
+requires-python = ">=3.11"
+dependencies = [
+    "marimo>=0.26,<0.27",  # uses marimo internals: each minor release is tested before the bound moves
+    "anywidget>=0.11",
+    "numpy>=2.0",
+    "pillow>=10",
+]
+
+[project.urls]
+Homepage = "https://profconradi.github.io/mathillustrator/"
+Documentation = "https://profconradi.github.io/mathillustrator/"
+Source = "https://github.com/profConradi/mathillustrator"
+Changelog = "https://github.com/profConradi/mathillustrator/blob/main/CHANGELOG.md"
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "playwright>=1.50",
+    "wigglystuff>=0.5.30",
+    "pillow",
+    "numba>=0.68.1",
+    "watchfiles>=1.3.0",
+    "nbformat>=5.11.1",
+    "nbconvert>=7.17.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/mathillustrator"]
+
+[tool.hatch.build.targets.sdist]
+include = ["/src/mathillustrator", "/README.md", "/CHANGELOG.md", "/LICENSE"]  # the tests need battery/ and docs/: they live in the repository
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

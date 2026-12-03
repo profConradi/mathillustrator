@@ -1,0 +1,11 @@
+.mi-param { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font: 13px system-ui, sans-serif; color: #222; }
+.mi-param .mi-label { font-style: italic; font-family: Georgia, serif; min-width: 1.5em; }
+.mi-param input[type=range] { width: 160px; }
+.mi-param .mi-num { width: 72px; font: 12px ui-monospace, monospace; }
+.mi-param .mi-text { width: auto; min-width: 160px; font: 13px ui-monospace, monospace; padding: 2px 4px; }
+.mi-param .mi-pad { border: 1px solid #ccc; cursor: crosshair; touch-action: none; }
+.mi-param .mi-readout { font: 11px ui-monospace, monospace; white-space: pre; color: #444; }
+.mi-param .mi-cells { display: flex; gap: 10px; flex-wrap: wrap; }
+.mi-param .mi-matrix { display: grid; gap: 1px 6px; padding: 2px 6px; border-left: 1.5px solid #555; border-right: 1.5px solid #555; border-radius: 3px; }
+.mi-param .mi-cell { font: 12px ui-monospace, monospace; text-align: right; min-width: 3.6em; cursor: ew-resize; user-select: none; padding: 1px 2px; touch-action: none; }
+.mi-param .mi-cell:hover { background: #eef3fb; }

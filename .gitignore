@@ -1,0 +1,19 @@
+# environments
+.venv*
+venv.nosync/
+__pycache__/
+.pytest_cache/
+
+# generated
+site/
+dist/
+__marimo__/
+tests/browser/out/
+
+# exploratory work, not part of the project
+spike/
+
+# macOS / iCloud
+.DS_Store
+* 2
+* 2.*

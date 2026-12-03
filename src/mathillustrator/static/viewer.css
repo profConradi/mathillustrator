@@ -1,0 +1,7 @@
+.mi-viewer { display: inline-flex; flex-direction: column; gap: 2px; font: 12px system-ui, sans-serif; }
+.mi-viewer canvas { touch-action: none; cursor: crosshair; }
+.mi-viewer .mi-status { color: #777; font: 11px ui-monospace, monospace; padding-left: 52px; min-height: 14px; }
+.mi-viewer .mi-anim { display: flex; gap: 8px; align-items: center; padding-left: 52px; }
+.mi-viewer .mi-anim input[type=range] { flex: 1; }
+.mi-viewer .mi-anim button { width: 34px; }
+.mi-viewer .mi-anim button.mi-save { width: auto; padding: 0 8px; font: 11px ui-monospace, monospace; }

@@ -1,0 +1,49 @@
+# Changelog
+
+## 0.1.0 — first release
+
+**Modes**
+
+Each mode reads a definition and chooses the picture from what the definition returns:
+
+- `mi.map`
+- `mi.region`
+- `mi.iterate`
+- `mi.generate`
+- `mi.sample` (with `exhaustive=True` for enumerations)
+- `mi.relation`
+
+**Domains**
+
+`mi.plane`, `mi.interval`, `mi.integers`, `mi.cycle`, and lists or arrays of elements.
+
+**Parameters**
+
+- `mi.param` makes a control from its default value: slider, stepped slider, complex point, several points, editable array, text field or dropdown.
+- `mi.points` makes a set of points that can be edited.
+- A parameter can be dragged directly on the picture.
+- A display in the cell that creates its parameter redraws on its own.
+
+**Operators**
+
+`mi.atlas`, `mi.contact_sheet`, `mi.compare` (with linked pan and zoom), `mi.overlay`, `mi.section`, `mi.project`, and `mi.animate`, which exports video, or a GIF when ffmpeg is not installed.
+
+**Invariants**
+
+`mi.period`, `mi.lyapunov`, `mi.attractor`, `mi.escape_time`, `mi.components`, `mi.area`, `mi.largest`, `mi.spectrum`, and invariants written by the user.
+
+**Description for agents**
+
+`obj.describe()` gives a text description, with `.facts` as plain data and `.json()` as JSON.
+
+**Display**
+
+- Pictures are refined progressively.
+- Zoom and pan recompute only the visible window.
+- Results are cached in memory and on disk.
+- `mi.static` gives a static picture, for PDF exports.
+- `mi.controls` puts the controls in a sidebar.
+
+**Platforms**
+
+- Runs in marimo 0.26 and in WebAssembly, with `marimo export html-wasm`.

@@ -44,8 +44,10 @@ def _(mo):
     | `mi.iterate(T, seeds=[...])` | the orbits of the seeds |
     | one real variable, `on=mi.interval(...)` | a cobweb diagram (a time series if `T` takes `n`) |
     | `on=mi.integers(lo, hi)`, no seeds | every integer: steps to reach a cycle, coloured by the cycle |
+    | `start=lambda s, t: ...` on a plane | the fate of the state given at each point (a number, coordinates, a matrix) |
 
-    Options: `steps=` (number of iterations), `dt=` (time step of a flow, RK4).
+    Options: `steps=` (number of iterations; it can be a `mi.param`, for a slider), `dt=` (time step of a
+    flow, RK4).
 
     ## The fate of the plane
 
@@ -63,6 +65,27 @@ def _(mi, np):
         return z - np.polyval(p, z) / np.polyval(np.polyder(p), z)
 
     mi.iterate(newton, roots=roots, on=mi.plane(-2, 2))
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    ### When the state is not the point: `start=`
+
+    `start=` gives the initial state at each point of the plane, so the plane can be a slice of a larger
+    space. Here the state is a matrix: Newton's method for a square root of
+    $A = \begin{pmatrix}1 & 4\\ 0 & 1\end{pmatrix}$, started from $X_0 = \begin{pmatrix}s & t\\ t & 1\end{pmatrix}$
+    (S. Northshield, *Square roots of 2 × 2 matrices*, 2010). Blue: $X_n \to \sqrt A$; grey: neither
+    converging nor escaping after 20 steps, darker where $X_n$ is smaller. Points where $X_n$ is singular stop.
+    """)
+
+
+@app.cell
+def _(mi, np):
+    A = mi.param(np.array([[1.0, 4.0], [0.0, 1.0]]))
+    mi.iterate(lambda X, A: (X + A @ np.linalg.inv(X)) / 2, A=A, steps=20,
+               start=lambda s, t: [[s, t], [t, 1]], on=mi.plane(-100, 100))
     return
 
 

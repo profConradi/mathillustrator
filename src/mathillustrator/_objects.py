@@ -402,7 +402,7 @@ class Iterate(MathObject):
 
     mode = "iterate"
 
-    def __init__(self, T, /, on=None, seeds=None, steps=None, flow=None, dt=0.01, **params):
+    def __init__(self, T, /, on=None, seeds=None, steps=None, flow=None, dt=0.01, start=None, **params):
         self.field_map = None
         if isinstance(T, Map):
             self.field_map = T
@@ -420,15 +420,102 @@ class Iterate(MathObject):
         if callable(seeds) and not isinstance(seeds, Param):  # seeds as a function of the parameters
             sig = _signature(seeds)
             self._seed_args = tuple(n for n in sig.parameters if n in params)
-        super().__init__(fn, params, on, extra=self._seed_args)
+        self.start = start
+        self._start_args: tuple = ()  # parameters a start function declares
+        self._start_coords: tuple = ()  # its variables: the coordinates of the plane
+        self._matrix: tuple[int, int] | None = None  # (rows, columns) when the state is a matrix
+        if start is not None:
+            if not callable(start):
+                raise TypeError("start= must be a function of the coordinates of the plane")
+            sig = _signature(start)
+            self._start_args = tuple(n for n in sig.parameters if n in params)
+            self._start_coords = tuple(
+                q.name for q in sig.parameters.values()
+                if q.kind in (q.POSITIONAL_ONLY, q.POSITIONAL_OR_KEYWORD) and q.default is q.empty and q.name not in params)
+        super().__init__(fn, params, on, extra=self._seed_args + self._start_args)
         self.seeds = seeds
-        self.steps = steps
+        self._steps = steps  # a number, or a control (mi.param) for a steps slider
+        if isinstance(steps, Param) and not label_set(steps):
+            steps.widget.label = "steps"
         if not self.state_names:
             raise TypeError(f"{_name(fn)}: no state variable left after the parameters")
+        if start is not None:
+            self._check_start()
         if isinstance(seeds, Param) and not label_set(seeds):
             seeds.widget.label = "seeds"
         if isinstance(on, Interval) and len(self.state_names) != 1:
             raise TypeError("an iteration on an interval has one state variable")
+
+    def _check_start(self) -> None:
+        """start= gives the state at each point of a plane: only the fate of the plane uses it."""
+        if not isinstance(self.on, Plane):
+            raise ValueError("start= needs on=mi.plane(...): it gives the state at each point of the plane")
+        if self.seeds is not None:
+            raise ValueError("start= and seeds= exclude each other: start= gives a state to every point of the plane")
+        if self.flow:
+            raise ValueError("start= is for maps, not flows")
+        if len(self._start_coords) not in (1, 2):
+            raise TypeError(f"{_name(self.start)}: start takes one variable (a complex point) or two (x, y)")
+        x, y = self.on.generic_point()
+        probe = self._start_value(np.array([x]), np.array([y]))
+        shape = probe[0]
+        if len(shape) == 2:
+            if self.dim != 1:
+                raise TypeError(f"start gives a {shape[0]}×{shape[1]} matrix, so {_name(self.fn)} must have one "
+                                f"state variable (it has {', '.join(self.state_names)})")
+            self._matrix = shape
+        elif len(shape) == 1 and shape[0] != self.dim:
+            raise TypeError(f"start gives {shape[0]} coordinates, {_name(self.fn)} has {self.dim} "
+                            f"({', '.join(self.state_names)})")
+        elif len(shape) == 0 and self.dim != 1:
+            raise TypeError(f"start gives a number, {_name(self.fn)} has {self.dim} state variables")
+        elif len(shape) > 2:
+            raise TypeError("start must give a number, a tuple of coordinates or a matrix")
+
+    def _start_value(self, X: np.ndarray, Y: np.ndarray) -> tuple[tuple, tuple]:
+        """(shape of one state, tuple of flat arrays) of the start function at the points (X, Y)."""
+        vals = self.values()
+        if any(k in self._swept for k in self._start_args):
+            raise NotImplementedError("a start function that depends on a swept parameter")
+        args = (X + 1j * Y,) if len(self._start_coords) == 1 else (X, Y)
+        with np.errstate(all="ignore"):
+            out = self.start(*args, **{k: vals[k] for k in self._start_args})
+        leaves: list[np.ndarray] = []
+
+        def walk(v) -> tuple:
+            if isinstance(v, (list, tuple)):
+                shapes = [walk(u) for u in v]
+                if len(set(shapes)) > 1:
+                    raise TypeError("start: rows of different lengths")
+                return (len(v),) + (shapes[0] if shapes else ())
+            a = np.asarray(v)
+            if a.shape == X.shape or a.ndim == 0:
+                leaves.append(np.broadcast_to(a, X.shape).ravel().copy())
+                return ()
+            # an array of states, one per point: split its trailing axes
+            a = np.broadcast_to(a, X.shape + a.shape[X.ndim:]) if a.shape[:X.ndim] != X.shape else a
+            rest = a.shape[X.ndim:]
+            flat = a.reshape(X.size, -1)
+            leaves.extend(flat[:, j].copy() for j in range(flat.shape[1]))
+            return rest
+
+        shape = walk(out)
+        return shape, tuple(leaves)
+
+    def _call(self, state: tuple, values: dict, index=None) -> tuple:
+        if self._matrix is None:
+            return super()._call(state, values, index)
+        r, c = self._matrix
+        n = np.shape(state[0])
+        X = np.stack(state, -1).reshape(n + (r, c))
+        out = np.asarray(super()._call((X,), values, index)[0]).reshape(n + (r * c,))
+        return tuple(out[..., j] for j in range(r * c))
+
+    @property
+    def steps(self):
+        """The number of steps (a control's current value), or None for the default."""
+        v = resolve(self._steps)
+        return None if v is None else int(v)
 
     def seeds_value(self):
         """The seeds as plain values: a control's value, or the seeds function evaluated."""
@@ -442,12 +529,13 @@ class Iterate(MathObject):
     def _options(self):
         seeds = self.seeds_value()
         return {"flow": self.flow, "dt": self.dt, "steps": self.steps,
-                "seeds": None if seeds is None else np.asarray(seeds)}
+                "seeds": None if seeds is None else np.asarray(seeds), "start": self.start}
 
     def controls(self) -> list[Param]:
         out = super().controls()
-        if isinstance(self.seeds, Param) and all(p is not self.seeds for p in out):
-            out.append(self.seeds)
+        for p in (self.seeds, self._steps):
+            if isinstance(p, Param) and all(q is not p for q in out):
+                out.append(p)
         return out
 
     def handles(self) -> list[dict]:
@@ -463,6 +551,11 @@ class Iterate(MathObject):
 
     @property
     def complex_state(self) -> bool:
+        if self.start is not None:  # the state is what start gives: a complex number only if it is one
+            if self._matrix is not None or self.dim != 1:
+                return False
+            x, y = self.on.generic_point()
+            return bool(np.iscomplexobj(self._start_value(np.array([x]), np.array([y]))[1][0]))
         if self.dim != 1:
             return False
         if isinstance(self.on, Plane):
@@ -574,12 +667,20 @@ class Iterate(MathObject):
         """Per-pixel fate on the plane: escape time, attractor label, convergence speed."""
         w, h = size
         X, Y = Plane(*extent).grid(w, h)
-        state = (X.ravel() + 1j * Y.ravel(),) if self.complex_state else (X.ravel(), Y.ravel())
+        if self.start is not None:
+            state = self._start_value(X, Y)[1]
+        else:
+            state = (X.ravel() + 1j * Y.ravel(),) if self.complex_state else (X.ravel(), Y.ravel())
         res = escape_and_convergence(self, state, self.values(), steps or (self.steps or 160), R, tol)
-        scale = max(extent[1] - extent[0], extent[3] - extent[2])
+        if self.start is not None:  # attractors are told apart by the state, not by the point of the plane
+            fin = [f[res["converged_at"] >= 0] for f in res["final"]]
+            scale = max((float(np.nanmax(np.abs(f))) for f in fin if f.size), default=1.0) or 1.0
+        else:
+            scale = max(extent[1] - extent[0], extent[3] - extent[2])
         labels = cluster_attractors(res["final"], res["converged_at"], scale)
         return {"escape": res["escape"].reshape(h, w), "label": labels.reshape(h, w),
-                "speed": res["converged_at"].reshape(h, w), "final": [f.reshape(h, w) for f in res["final"]]}
+                "speed": res["converged_at"].reshape(h, w), "size": res["size"].reshape(h, w),
+                "final": [f.reshape(h, w) for f in res["final"]]}
 
     def data(self, size=(256, 256)) -> dict:
         kind = self.render_kind()
@@ -604,7 +705,8 @@ class Iterate(MathObject):
             return "cycles"
         if self.flow:
             return "series" if self.dim == 1 else "flow"
-        if isinstance(self.on, Plane) and self.seeds is None and (self.complex_state or self.dim == 2):
+        if isinstance(self.on, Plane) and self.seeds is None and (
+                self.start is not None or self.complex_state or self.dim == 2):
             return "fate"
         if self.dim == 1 and not self.complex_state:
             return "series" if self.uses_index else "cobweb"
@@ -622,11 +724,16 @@ class Iterate(MathObject):
         size = size or self.default_size()
         kind = self.render_kind()
         names = ("Re z", "Im z") if self.complex_state else tuple(self.state_names[:2])
+        if self.start is not None:  # the plane is the plane of the start function's variables
+            names = ("Re " + self._start_coords[0], "Im " + self._start_coords[0]) if len(self._start_coords) == 1 \
+                else self._start_coords
         if kind == "fate":
             extent = tuple(extent or self.on.extent)
             w, h = _scaled(size, quality)
             rgba = CACHE.get(fingerprint("fate", self, extent, w, h),
-                             lambda: col.fate(**{k: v for k, v in self.fate(extent, (w, h)).items() if k != "final"}))
+                             lambda: col.fate(**{k: v for k, v in self.fate(extent, (w, h)).items()
+                                                 # sizes shade undecided points only when the state is not the point
+                                                 if k != "final" and (k != "size" or self.start is not None)}))
             return Layers(extent, [Raster(rgba, extent)], xlabel=names[0], ylabel=names[1])
         if kind == "flow":
             orb = CACHE.get(fingerprint("orbits", self), self.orbits) if self.seeds is not None else None
@@ -742,7 +849,7 @@ def _xy(orb: np.ndarray, complex_state: bool) -> np.ndarray:
     return np.stack([orb[:, 0, :], orb[:, 1, :]], -1).astype(float)
 
 
-def make_iterate(T, /, on=None, seeds=None, steps=None, flow=None, dt=0.01, **params) -> Iterate:
+def make_iterate(T, /, on=None, seeds=None, steps=None, flow=None, dt=0.01, start=None, **params) -> Iterate:
     """Iterative mode.
 
     ``mi.iterate(lambda z, c: z**2 + c, c=c, on=mi.plane(-2, 2))`` — fate of every
@@ -750,8 +857,14 @@ def make_iterate(T, /, on=None, seeds=None, steps=None, flow=None, dt=0.01, **pa
     Passing a vector field made with ``mi.map`` gives its continuous flow;
     ``flow=True`` does the same for a plain function. A definition with an
     argument named ``n`` (``t`` for flows) receives the step index (time).
+
+    ``start=`` gives the initial state at each point of the plane, when the state is not the point
+    itself: ``start=lambda s, t: [[s, t], [t, 1]]`` starts from a matrix, and the definition then
+    receives it as a matrix (``lambda X, A: (X + A @ np.linalg.inv(X)) / 2``). Points where the map
+    is undefined (a singular matrix) stop; with ``start=``, points that neither escape nor converge
+    are shaded by the size of their state (dark: small).
     """
-    return Iterate(T, on=on, seeds=seeds, steps=steps, flow=flow, dt=dt, **params)
+    return Iterate(T, on=on, seeds=seeds, steps=steps, flow=flow, dt=dt, start=start, **params)
 
 
 # =================================================================================
@@ -765,6 +878,33 @@ def _norm(state: tuple) -> np.ndarray:
     return np.sqrt(sum(np.abs(s) ** 2 for s in state))
 
 
+def _advance_where_defined(obj, s: list, v: dict, swept: list, n: int) -> tuple[tuple, np.ndarray]:
+    """One step when it raises a linear-algebra error for some points (inv of a singular matrix):
+    bisect the batch to find them. Returns (new state, with NaN where undefined; mask of those points)."""
+    N = s[0].size
+    bad = np.zeros(N, bool)
+    out = [np.full(N, np.nan, dtype=np.result_type(a.dtype, float)) for a in s]
+
+    def step(idx: np.ndarray) -> None:
+        sub = {k: (v[k][idx] if k in swept else v[k]) for k in v}
+        try:
+            res = obj.advance(tuple(a[idx] for a in s), sub, n)
+        except np.linalg.LinAlgError:
+            if idx.size == 1:
+                bad[idx] = True
+                return
+            step(idx[: idx.size // 2])
+            step(idx[idx.size // 2:])
+            return
+        for j, r in enumerate(res):
+            if out[j].dtype != np.result_type(out[j].dtype, r.dtype):
+                out[j] = out[j].astype(np.result_type(out[j].dtype, r.dtype))
+            out[j][idx] = r
+
+    step(np.arange(N))
+    return tuple(out), bad
+
+
 def escape_and_convergence(obj: Iterate, state: tuple, values: dict, steps: int, R: float, tol: float) -> dict:
     """Iterate until each seed escapes (|x| > R) or converges; compact arrays as seeds finish."""
     N = state[0].size
@@ -776,9 +916,21 @@ def escape_and_convergence(obj: Iterate, state: tuple, values: dict, steps: int,
     v = dict(values)
     swept = [k for k in obj._swept]
     logR = np.log(R)
+    size = np.full(N, np.nan)
     with np.errstate(all="ignore"):
         for n in range(steps):
-            new = obj.advance(tuple(s), v, n)
+            try:
+                new = obj.advance(tuple(s), v, n)
+            except np.linalg.LinAlgError:
+                new, bad = _advance_where_defined(obj, s, v, swept, n)
+                escape[ids[bad]] = n  # the map is undefined there (a singular matrix): the point stops
+                ids = ids[~bad]
+                s = [a[~bad] for a in s]
+                new = tuple(a[~bad] for a in new)
+                for k in swept:
+                    v[k] = v[k][~bad]
+                if ids.size == 0:
+                    break
             nrm = _norm(new)
             d = _norm(tuple(a - b for a, b in zip(new, s)))
             e = ~(nrm < R)
@@ -800,7 +952,9 @@ def escape_and_convergence(obj: Iterate, state: tuple, values: dict, steps: int,
                 v[k] = v[k][keep]
             if ids.size == 0:
                 break
-    return {"escape": escape, "converged_at": conv, "final": final}
+        if ids.size:  # neither escaped nor converged: how large the state has become
+            size[ids] = np.log(np.maximum(_norm(tuple(s)), 1e-300))
+    return {"escape": escape, "converged_at": conv, "final": final, "size": size}
 
 
 def integer_cycles(obj: Iterate, seeds: np.ndarray, steps: int, R: float, budget: int = 20_000_000) -> dict:

@@ -23,6 +23,7 @@ import ast
 import contextvars
 import inspect
 import json
+import re
 import textwrap
 from typing import Any
 
@@ -161,7 +162,7 @@ def _next(obj) -> list[str]:
     from ._sample import Sample
 
     if isinstance(obj, Iterate):
-        if obj.render_kind() == "cycles":
+        if obj.render_kind() == "cycles" or obj.start is not None:  # invariants follow seeds, not start=
             return []
         out = ["mi.period", "mi.lyapunov", "mi.attractor"]
         return out + ([] if obj.flow else ["mi.escape_time"])
@@ -205,8 +206,8 @@ def definition(fn) -> str:
     if name == "<lambda>":
         try:
             tree = ast.parse(src if not src.lstrip().startswith(".") else "_" + src)
-        except SyntaxError:  # a lambda inside a multi-line call: keep the line(s)
-            return " ".join(src.split())
+        except SyntaxError:  # a lambda inside a multi-line call: find the longest piece that is the lambda
+            return _lambda_in(src, fn) or " ".join(src.split())
         lambdas = [n for n in ast.walk(tree) if isinstance(n, ast.Lambda)]
         args = fn.__code__.co_varnames[: fn.__code__.co_argcount]
         for n in lambdas:
@@ -219,6 +220,21 @@ def definition(fn) -> str:
     if len(lines) <= 15:
         return "\n".join(lines)
     return "\n".join(lines[:15] + [f"    ... ({len(lines) - 15} more lines)"])
+
+
+def _lambda_in(src: str, fn) -> str | None:
+    """The text of the lambda ``fn`` inside a fragment of code that does not parse on its own."""
+    args = list(fn.__code__.co_varnames[: fn.__code__.co_argcount])
+    text = " ".join(src.split())
+    for i in [m.start() for m in re.finditer(r"\blambda\b", text)]:
+        for j in range(len(text), i, -1):
+            try:
+                node = ast.parse(text[i:j], mode="eval").body
+            except SyntaxError:
+                continue
+            if isinstance(node, ast.Lambda) and [a.arg for a in node.args.posonlyargs + node.args.args] == args:
+                return text[i:j].strip()
+    return None
 
 
 def domain(on) -> Any:
@@ -343,6 +359,14 @@ def _iterate(it) -> dict:
              "flow": "trajectories of the flow from the seeds", "orbits": "orbits of the seeds",
              "series": "time series of the seeds", "cobweb": "cobweb diagram"}[kind]
     out = {"type": "flow (ODE, RK4)" if it.flow else "discrete map", "drawn as": drawn}
+    if it.start is not None:
+        state = (f"a {it._matrix[0]}×{it._matrix[1]} matrix" if it._matrix else
+                 "a complex number" if it.complex_state else f"{it.dim} coordinates")
+        out["start"] = definition(it.start)
+        out["state"] = f"{state}, given at each point ({', '.join(it._start_coords)}) of the plane by start"
+        out["drawn as"] = ("fate of the state started at every point of the plane: escape time, basins of the "
+                           "attractors; points that neither escape nor converge shaded by the size of the state "
+                           "(dark: small)")
     if it.flow:
         out["dt"] = it.dt
     if it.steps:

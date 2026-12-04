@@ -104,15 +104,26 @@ def domain_colouring(w: np.ndarray) -> np.ndarray:
     return out
 
 
-def fate(escape: np.ndarray, label: np.ndarray, speed: np.ndarray) -> np.ndarray:
+def fate(escape: np.ndarray, label: np.ndarray, speed: np.ndarray, size: np.ndarray | None = None) -> np.ndarray:
     """Colour each seed by its fate.
 
     escape: smooth escape time (NaN if it did not escape); label: attractor index
-    (-1 if undecided); speed: steps to converge.
+    (-1 if undecided); speed: steps to converge; size: log of the size of the state of the
+    undecided seeds (neither escaped nor converged). When their sizes spread over more than a
+    decade they are shaded, dark (small) to light (large); otherwise they share one dark colour.
     """
     h, w = escape.shape
     out = np.empty((h, w, 4), np.uint8)
     out[...] = (*NAN_RGB, 255)
+    if size is not None:
+        und = np.isfinite(size) & ~np.isfinite(escape) & (label < 0)
+        if und.sum() > 1:
+            lo, hi = np.percentile(size[und], [1, 99])
+            if hi - lo > np.log(10):
+                v = size[und]
+                t = np.argsort(np.argsort(v, kind="stable"), kind="stable") / max(v.size - 1, 1)  # equalised
+                t = 0.5 * t + 0.5 * np.clip((v - lo) / (hi - lo), 0, 1)  # half by rank, half by size
+                out[und, :3] = (NAN_RGB[0] + (235 - NAN_RGB[0]) * t)[:, None].astype(np.uint8)
     esc = np.isfinite(escape)
     if esc.any():
         e = escape[esc]

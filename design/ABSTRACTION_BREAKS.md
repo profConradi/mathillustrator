@@ -43,3 +43,10 @@ Things that came close and should be watched:
 - **A parameter defined in the cell that displays it.** marimo re-runs the cells that *use* a control, never the cell that defines it. So `roots = mi.points(...)` followed by `mi.iterate(newton, roots=roots, ...)` in one cell did not redraw: only a double-click (which asks Python for a new render) showed the change. This was found by Simone, and the documentation pages had the same pattern.
   - **Fix.** A parameter records the cell that created it. A display in that same cell listens to the parameter's value and redraws into the same viewers. Parameters from other cells are left to marimo's reactivity, so nothing is drawn twice. This covers objects, atlases, compare, contact sheets and animations.
   - **What it does not cover.** Other outputs of that cell, such as `obj.describe()` or a `print`, do not update, because marimo does not re-run the cell. To have them update, put the parameter in a cell of its own, as in the battery.
+
+- **A figure of Northshield's paper**, square roots of 2 × 2 matrices by Newton's method (Simone's request), needed three things:
+  - the starting state as a function of the point, since the plane is a slice of the space of 2 × 2 matrices;
+  - a matrix state;
+  - a way to see points that neither escape nor converge.
+
+  All three were solved generically with `mi.iterate(..., start=...)`. The definition receives a matrix when `start` returns one. Singular points stop. Undecided points are shaded by the size of their state, but only with `start=`: elsewhere, for example inside Julia sets or in the standard map, this shading would change pictures that are right as they are.

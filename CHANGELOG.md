@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+**`mi.iterate(..., start=...)`.** The initial state can be given as a function of the point of the plane, so the plane can be a slice of a larger state space:
+
+- the state can be a matrix: `start=lambda s, t: [[s, t], [t, 1]]`, and the definition receives `X` as a matrix;
+- points where the map is undefined (a singular matrix) stop;
+- points that neither escape nor converge are shaded by the size of their state.
+
+**`steps=` can be a `mi.param`**, so the number of steps can be a slider.
+
+**Example:** `examples/matrix_square_roots.py`, Newton's method for square roots of 2 × 2 matrices (Northshield, 2010).
+
+**`describe()`** extracts a lambda correctly when it is written inside a call that spans several lines.
+
 ## 0.1.0 — first release
 
 **Modes**

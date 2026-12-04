@@ -1,5 +1,8 @@
 # MathIllustrator
 
+[![test](https://github.com/profConradi/mathillustrator/actions/workflows/test.yml/badge.svg)](https://github.com/profConradi/mathillustrator/actions/workflows/test.yml)
+[![docs](https://github.com/profConradi/mathillustrator/actions/workflows/docs.yml/badge.svg)](https://profconradi.github.io/mathillustrator/)
+
 Explore mathematics in [marimo](https://marimo.io) by writing only the definition of an object. The library chooses the picture, turns parameters into controls and keeps the picture responsive.
 
 ```python
@@ -17,13 +20,30 @@ mi.iterate(lambda z, c: z**2 + c, c=c, on=mi.plane(-1.6, 1.6))
 - [Gallery](https://profconradi.github.io/mathillustrator/gallery.html): 30 problems, each in at most five lines.
 - [Reference](https://profconradi.github.io/mathillustrator/reference.html)
 
+Parameters are controls, and complex ones can be dragged on the picture. Here are the basins of Newton's method for a polynomial whose roots are a point set; one of the roots is moving:
+
+```python
+roots = mi.points([1, -0.5 + 0.8j, -0.5 - 0.8j, 0.4j])
+
+def newton(z, roots):
+    p = np.poly(roots)
+    return z - np.polyval(p, z) / np.polyval(np.polyder(p), z)
+
+mi.iterate(newton, roots=roots, on=mi.plane(-2, 2))
+```
+
+<img src="docs/assets/newton.gif" width="360" alt="Newton basins changing while a root moves">
+
 ## Install
 
+The package is not on PyPI yet. Install it from GitHub:
+
 ```
-pip install mathillustrator      # or: uv add mathillustrator
+pip install git+https://github.com/profConradi/mathillustrator
+uv add git+https://github.com/profConradi/mathillustrator          # with uv
 ```
 
-Python 3.11 or later.
+Python 3.11 or later. To try it without installing anything, open the [documentation](https://profconradi.github.io/mathillustrator/): its pages run in the browser.
 
 ## What it does
 
@@ -51,6 +71,10 @@ MathIllustrator relies on some marimo internals, such as cell lifecycles and the
 
 - this release supports marimo 0.26.x;
 - a new marimo minor release is supported once it has been tested.
+
+## Contributing
+
+Contributions are welcome: new examples, problems for the gallery, bug reports. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

@@ -90,7 +90,7 @@ def trajectories(orb: np.ndarray) -> list:
     """Flow orbits (steps, dim, K) -> polylines in the first two coordinates plus seed markers."""
     xy = np.stack([orb[:, 0, :], orb[:, 1, :]], -1).astype(float)  # (steps, K, 2)
     K = xy.shape[1]
-    rgba = np.concatenate([np.array([(190, 40, 40)] * K, np.uint8), np.full((K, 1), 255, np.uint8)], 1)
+    rgba = np.concatenate([np.array([col.ink((190, 40, 40), 1)] * K, np.uint8), np.full((K, 1), 255, np.uint8)], 1)
     lines = Lines.join([xy[:, k] for k in range(K)], colors=rgba, width=1.8)
     seeds = Points(xy[0], color="#111111", size=4.0)
     return [lines, seeds]

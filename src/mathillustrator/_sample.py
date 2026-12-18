@@ -212,14 +212,14 @@ class Sample(MathObject):
             extent = tuple(extent or self.home())
             xy = np.stack([z.real, z.imag], -1).astype(float)
             t = np.linspace(0, 1, len(xy)) if len(xy) else np.zeros(0)
-            rgba = col.apply(col.VIRIDIS, t)
+            rgba = col.apply(col.current().values, t)
             return Layers(extent, [Points(xy, colors=rgba, size=max(1.5, 440 / max(1e-9, extent[1] - extent[0])))],
                           title=f"{len(xy)} points · step {int(self.values()['steps'])}")
         extent = tuple(extent or self.home())
         w, h = _scaled(size, quality)
         z = self.points(int(self.size * min(1.0, quality * quality)) if quality < 1 else self.size)
         if len(z) <= 20_000:
-            return Layers(extent, [Points(np.stack([z.real, z.imag], -1), color="#1d3a6e", size=1.6)],
+            return Layers(extent, [Points(np.stack([z.real, z.imag], -1), color=col.hexa(col.ink("#1d3a6e")), size=1.6)],
                           title=f"{len(z):,} points")
         x0, x1, y0, y1 = extent
         i = ((z.real - x0) / (x1 - x0) * w).astype(np.int64)
@@ -236,9 +236,9 @@ class Sample(MathObject):
         x = np.repeat(e, 2)[1:-1]
         y = np.repeat(c, 2)
         top = float(c.max()) if c.size else 1.0
-        fill = np.array([[78, 121, 167, 150]], np.uint8)
+        fill = np.array([[*col.ink((78, 121, 167)), 150]], np.uint8)
         poly = np.concatenate([[[x[0], 0]], np.stack([x, y], -1), [[x[-1], 0]]])
-        return Layers((a, b, 0.0, top * 1.08), [Lines(poly, color="#2a4d8f", width=1.2, fill=fill)], aspect="auto",
+        return Layers((a, b, 0.0, top * 1.08), [Lines(poly, color=col.hexa(col.ink("#2a4d8f")), width=1.2, fill=fill)], aspect="auto",
                       zoom="x", xlabel="value", ylabel="density")
 
     def __repr__(self) -> str:
@@ -271,10 +271,10 @@ def _lattice_rgba(arr: np.ndarray) -> np.ndarray:
     if a.dtype != bool and a.size and a.min() >= 0 and a.max() <= 1:  # 0/1 cells: a set
         a = a.astype(bool)
     if a.dtype == bool:
-        out[a, :3] = (35, 55, 105)
+        out[a, :3] = col.ink((35, 55, 105))
         return out  # row 0 of the array at the top, like a matrix
     u, inv = np.unique(a, return_inverse=True)
-    rgb = col.PALETTE[inv.reshape(a.shape) % len(col.PALETTE)]
+    rgb = col.categorical(inv.reshape(a.shape))
     out[..., :3] = rgb
     out[a == 0, :3] = 255
     return out

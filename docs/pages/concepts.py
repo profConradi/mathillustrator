@@ -23,7 +23,7 @@ async def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    [MathIllustrator](index.html) · [Getting started](getting-started.html) · **Concepts** · [Maps and regions](maps-and-regions.html) · [Dynamics](dynamics.html) · [Generation](generation.html) · [Random and relations](random-and-relations.html) · [Operators](operators.html) · [Agents](agents.html) · [Reference](reference.html) · [Gallery](gallery.html)
+    [MathIllustrator](index.html) · [Getting started](getting-started.html) · **Concepts** · [Maps and regions](maps-and-regions.html) · [Dynamics](dynamics.html) · [Generation](generation.html) · [Random and relations](random-and-relations.html) · [Operators](operators.html) · [Colours](colours.html) · [Agents](agents.html) · [Reference](reference.html) · [Gallery](gallery.html)
 
     *This page runs in your browser: every picture is computed here, in Python compiled to WebAssembly.
     To change the code, open the [editable version](concepts.edit.html) and press ▶ (run all).*
@@ -176,6 +176,22 @@ def _(mo):
       `obj.render().to_png()` gives a PNG.
     - `obj.describe()` — a text description for agents ([Agents](agents.html)).
     - `mi.static(obj)` — a static image, for PDF exports and slides.
+
+    ## Colours
+
+    The library chooses the picture, and one line in the setup cell chooses the colours of the whole notebook:
+
+    ```python
+    mi.theme("dark")                                      # or "print", "colorblind"
+    mi.theme(escape="ember", phase="circuit")             # only some roles
+    mi.theme("dark", basins=["#1b9e77", "#d95f02"])       # your own colours
+    ```
+
+    Colours are given to what a picture means (`escape`, `basins`, `values`, `signed`, `phase`, `density`,
+    `undecided`, `line`), not to a single object. See [Colours](colours.html) for the roles and the palettes.
+
+    Put the line in the setup cell, or in the cell that imports `mi`: the other cells depend on it, so they run after it
+    and are drawn again when it changes.
 
     ## Speed
 

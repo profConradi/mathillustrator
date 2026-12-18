@@ -471,7 +471,7 @@ class Generate(MathObject):
         if self.kind == "rewrite":
             xy = self.turtle()
             ext = tuple(extent or geo.bbox(xy, equal=True))
-            return Layers(ext, [Lines(xy, color="#2d4f2a", width=1.0)], xlabel="", ylabel="")
+            return Layers(ext, [Lines(xy, color=col.hexa(col.ink("#2d4f2a")), width=1.0)], xlabel="", ylabel="")
         if self.kind == "cells":
             cells = self.spacetime()
             d, w = cells.shape
@@ -493,16 +493,16 @@ class Generate(MathObject):
         P = imgs.shape[1]
         if P == 1:
             z = imgs[:, 0]
-            c = col.PALETTE[np.maximum(first, 0) % len(col.PALETTE)]
+            c = col.categorical(np.maximum(first, 0))
             rgba = np.concatenate([c, np.full((len(c), 1), 255, np.uint8)], 1)
             return [Points(np.stack([z.real, z.imag], -1), colors=rgba, size=2.0)]
         closed = P >= 3
         polys = [np.stack([p.real, p.imag], -1) for p in imgs]
         if closed and self._involutions():  # a reflection group: chessboard by word parity
             tone = np.where(lev % 2 == 0, 0, 1)
-            fills = np.array([(255, 255, 255, 255), (38, 58, 110, 255)], np.uint8)[tone]
+            fills = np.array([(255, 255, 255, 255), (*col.ink((38, 58, 110)), 255)], np.uint8)[tone]
         else:
-            c = col.PALETTE[np.maximum(first, 0) % len(col.PALETTE)].astype(float)
+            c = col.categorical(np.maximum(first, 0)).astype(float)
             fills = np.concatenate([(0.55 * c + 0.45 * 255).astype(np.uint8), np.full((len(c), 1), 255, np.uint8)], 1)
         if not closed:
             return [Lines.join(polys, colors=fills, width=1.2)]
@@ -535,10 +535,10 @@ def _cell_colours(cells: np.ndarray) -> np.ndarray:
     out = np.empty(cells.shape + (4,), np.uint8)
     out[..., 3] = 255
     out[..., :3] = 255
-    out[cells == 1, :3] = (25, 30, 45)
+    out[cells == 1, :3] = col.ink((25, 30, 45))
     more = cells > 1
     if more.any():
-        out[more, :3] = col.PALETTE[cells[more] % len(col.PALETTE)]
+        out[more, :3] = col.categorical(cells[more])
     return out
 
 

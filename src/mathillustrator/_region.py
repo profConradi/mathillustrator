@@ -145,7 +145,7 @@ class Region(MathObject):
         w, h = _scaled(size, quality)
         kind = self.kind()
         v = self.field(extent, (w, h))
-        rgba = CACHE.get(fingerprint("region-rgba", self, extent, w, h), lambda: paint(v, kind))
+        rgba = CACHE.get(fingerprint("region-rgba", col.current(), self, extent, w, h), lambda: paint(v, kind))
         labels = ("Re z", "Im z") if self.input == "complex" else tuple(self.state_names)
         return Layers(extent, [Raster(rgba, extent)], xlabel=labels[0], ylabel=labels[1])
 
@@ -157,25 +157,25 @@ def paint(v: np.ndarray, kind: str) -> np.ndarray:
     if kind == "set":
         m = v.astype(bool)
         out[..., :3] = 255
-        out[m, :3] = INSIDE
-        out[_edges(m), :3] = WALL
+        out[m, :3] = col.tint(INSIDE, 0.22)
+        out[_edges(m), :3] = col.ink(WALL)
         return out
     if kind == "partition":
         lab = v.astype(np.int64)
         u, inv = np.unique(lab, return_inverse=True)
-        rgb = col.PALETTE[inv.reshape(lab.shape) % len(col.PALETTE)].astype(float)
+        rgb = col.categorical(inv.reshape(lab.shape)).astype(float)
         out[..., :3] = (0.45 * rgb + 0.55 * 255).astype(np.uint8)  # light tints, walls stand out
-        out[_edges(lab), :3] = WALL
+        out[_edges(lab), :3] = col.ink(WALL)
         return out
     g = np.asarray(v, float)
     out[..., :3] = 255
-    out[g < 0, :3] = NEG_TINT
+    out[g < 0, :3] = col.tint(NEG_TINT, 0.08)
     # anti-aliased curve: distance to g = 0 estimated as |g| / |grad g| (in pixels)
     gy, gx = np.gradient(g)
     with np.errstate(all="ignore"):
         d = np.abs(g) / np.hypot(gx, gy)
     a = np.clip(1.6 - np.nan_to_num(d, nan=9.0, posinf=9.0), 0, 1)[..., None]
-    out[..., :3] = (out[..., :3] * (1 - a) + WALL * a).astype(np.uint8)
+    out[..., :3] = (out[..., :3] * (1 - a) + np.array(col.ink(WALL)) * a).astype(np.uint8)
     return out
 
 

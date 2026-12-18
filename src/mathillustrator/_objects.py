@@ -336,7 +336,7 @@ class Map(MathObject):
                 return col.domain_colouring(val)
             return col.scalar_field(np.asarray(val, float))
 
-        rgba = CACHE.get(fingerprint("map-raster", self, extent, w, h), raster)
+        rgba = CACHE.get(fingerprint("map-raster", col.current(), self, extent, w, h), raster)
         labels = ("Re z", "Im z") if self.input == "complex" else tuple(self.state_names)
         return Layers(extent, [Raster(rgba, extent)], xlabel=labels[0], ylabel=labels[1])
 
@@ -355,11 +355,11 @@ class Map(MathObject):
                 ext = (lo, hi, a - pad, b + pad)
             fname = _name(self.fn)
             ylabel = f"f({self.state_names[0]})" if fname == "<lambda>" else fname
-            return Layers(ext, [Lines(np.stack([t, y], -1), color="#2a4d8f", width=1.6)], aspect="auto",
+            return Layers(ext, [Lines(np.stack([t, y], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.6)], aspect="auto",
                           xlabel=self.state_names[0], ylabel=ylabel)
         xy = self._curve()
         ext = tuple(extent) if extent else geo.bbox(xy, equal=True)
-        return Layers(ext, [Lines(xy, color="#2a4d8f", width=1.6)], xlabel="x", ylabel="y")
+        return Layers(ext, [Lines(xy, color=col.hexa(col.ink("#2a4d8f")), width=1.6)], xlabel="x", ylabel="y")
 
     def _curve(self) -> np.ndarray:
         def compute():
@@ -374,7 +374,7 @@ class Map(MathObject):
 FAMILY = ("#2a4d8f", "#c0532b")
 
 
-def space_layers(families: list[np.ndarray], colors=FAMILY) -> Layers:
+def space_layers(families: list[np.ndarray]) -> Layers:
     """3D polylines: each family an array (lines, points, 3); far points (near infinity) are cut."""
     allp = np.concatenate([f.reshape(-1, 3) for f in families])
     sc = scene(allp)
@@ -383,7 +383,7 @@ def space_layers(families: list[np.ndarray], colors=FAMILY) -> Layers:
         f = np.array(f, float)
         far = np.linalg.norm(f - np.asarray(sc["center"]), axis=-1) > 12 * sc["radius"]
         f[far] = np.nan
-        lines.append(Lines.join(list(f), color=colors[i % len(colors)], width=1.0, alpha=0.85))
+        lines.append(Lines.join(list(f), color=col.hexa(col.ink(FAMILY[i % 2], i % 2)), width=1.0, alpha=0.85))
     return Layers((-sc["radius"], sc["radius"], -sc["radius"], sc["radius"]), lines, space=sc, xlabel="", ylabel="")
 
 
@@ -730,7 +730,7 @@ class Iterate(MathObject):
         if kind == "fate":
             extent = tuple(extent or self.on.extent)
             w, h = _scaled(size, quality)
-            rgba = CACHE.get(fingerprint("fate", self, extent, w, h),
+            rgba = CACHE.get(fingerprint("fate", col.current(), self, extent, w, h),
                              lambda: col.fate(**{k: v for k, v in self.fate(extent, (w, h)).items()
                                                  # sizes shade undecided points only when the state is not the point
                                                  if k != "final" and (k != "size" or self.start is not None)}))
@@ -754,7 +754,7 @@ class Iterate(MathObject):
             if extent is None:
                 extent = self.on.extent if isinstance(self.on, Plane) else geo.bbox(xy.reshape(-1, 2), True)
             K = xy.shape[1]
-            colours = np.repeat(col.PALETTE[np.arange(K) % len(col.PALETTE)][None], xy.shape[0], 0).reshape(-1, 3)
+            colours = np.repeat(col.categorical(np.arange(K))[None], xy.shape[0], 0).reshape(-1, 3)
             rgba = np.concatenate([colours, np.full((len(colours), 1), 255, np.uint8)], 1)
             return Layers(tuple(extent), [Points(xy.reshape(-1, 2), colors=rgba, size=1.6)],
                           xlabel=names[0], ylabel=names[1])
@@ -774,7 +774,7 @@ class Iterate(MathObject):
         rgb[:, 3] = 255
         ok = np.isfinite(mu)
         idx = np.array([rank.get(int(r), 0) for r in rep[ok]], np.int64)
-        rgb[ok, :3] = col.PALETTE[idx % len(col.PALETTE)]
+        rgb[ok, :3] = col.categorical(idx)
         rgb[~ok, :3] = (40, 40, 40)
         top = float(np.nanmax(mu)) if ok.any() else 1.0
         y = np.where(ok, mu, np.where(np.isfinite(c["escape"]), c["escape"], top * 1.04))
@@ -801,14 +801,14 @@ class Iterate(MathObject):
         with np.errstate(all="ignore"):
             y = np.asarray(self._call((x,), vals, 0)[0], float)
         layers = [Lines(np.array([[lo, lo], [hi, hi]]), color="#999999", width=1.0),
-                  Lines(np.stack([x, y], -1), color="#2a4d8f", width=1.8)]
+                  Lines(np.stack([x, y], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.8)]
         for k in range(orb.shape[1]):
             o = orb[:, k]
             # standard cobweb: (x0, x0) -> (x0, x1) -> (x1, x1) -> (x1, x2) ...
             pts = [(o[0], o[0])]
             for i in range(len(o) - 1):
                 pts += [(o[i], o[i + 1]), (o[i + 1], o[i + 1])]
-            layers.append(Lines(np.array(pts), color="#c0392b", width=0.9, alpha=0.7))
+            layers.append(Lines(np.array(pts), color=col.hexa(col.ink("#c0392b", 1)), width=0.9, alpha=0.7))
         ext = tuple(extent) if extent else (lo, hi, lo, hi)
         v = self.state_names[0]
         return Layers(ext, layers, aspect="equal", xlabel=v, ylabel=f"T({v})")
@@ -820,7 +820,7 @@ class Iterate(MathObject):
             a, b = col.robust_range(orb, 0, 100)
             pad = 0.08 * (b - a)
             extent = (n[0], n[-1], a - pad, b + pad)
-        layers = [Lines(np.stack([n, orb[:, k]], -1), color="#%02x%02x%02x" % tuple(col.PALETTE[k % 12]), width=1.1)
+        layers = [Lines(np.stack([n, orb[:, k]], -1), color=col.hexa(col.categorical(k)), width=1.1)
                   for k in range(orb.shape[1])]
         if not self.flow:
             layers += [Points(np.stack([n, orb[:, k]], -1), size=2.0) for k in range(orb.shape[1])]

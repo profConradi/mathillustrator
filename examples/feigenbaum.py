@@ -9,7 +9,7 @@
 import marimo
 
 __generated_with = "0.26.0"
-app = marimo.App(width="medium")
+app = marimo.App(width="full")
 
 with app.setup:
     import marimo as mo

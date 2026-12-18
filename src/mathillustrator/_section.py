@@ -126,7 +126,7 @@ class PoincareSection:
 
     def render(self, extent=None, size=None, quality=1.0) -> Layers:
         xy, seed = self._all()
-        rgb = col.PALETTE[seed % len(col.PALETTE)]
+        rgb = col.categorical(seed)
         rgba = np.concatenate([rgb, np.full((len(rgb), 1), 255, np.uint8)], 1)
         if xy.shape[1] >= 3:
             sc = scene(xy[:, :3])

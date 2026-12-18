@@ -8,6 +8,12 @@
 - points where the map is undefined (a singular matrix) stop;
 - points that neither escape nor converge are shaded by the size of their state.
 
+**`mi.theme(...)`.** The colours of the whole notebook, chosen once in the setup cell:
+
+- four themes: `default`, `dark`, `print`, `colorblind`;
+- colours are given to roles (`escape`, `basins`, `values`, `signed`, `phase`, `density`, `undecided`, `line`), as the name of a palette or as a list of colours;
+- 16 sequential and 13 cyclic palettes, plus diverging and categorical ones.
+
 **`steps=` can be a `mi.param`**, so the number of steps can be a slider.
 
 **Example:** `examples/matrix_square_roots.py`, Newton's method for square roots of 2 × 2 matrices (Northshield, 2010).

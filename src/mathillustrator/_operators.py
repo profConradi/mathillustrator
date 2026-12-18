@@ -476,7 +476,7 @@ class Projection:
             from ._layers import scene
 
             xyz = np.concatenate(tracks)
-            rgb = col.PALETTE[np.repeat(np.arange(len(tracks)), [len(t) for t in tracks]) % len(col.PALETTE)]
+            rgb = col.categorical(np.repeat(np.arange(len(tracks)), [len(t) for t in tracks]))
             rgba = np.concatenate([rgb, np.full((len(rgb), 1), 255, np.uint8)], 1)
             sc = scene(xyz)
             r = sc["radius"]
@@ -490,10 +490,10 @@ class Projection:
 
             for j, (_, comps) in enumerate(fams):
                 n = len(comps[0]) if np.ndim(comps[0]) == 2 else 1
-                layers.append(Lines.join(tracks[i:i + n], color=FAMILY[j % 2], width=1.0, alpha=0.85))
+                layers.append(Lines.join(tracks[i:i + n], color=col.hexa(col.ink(FAMILY[j % 2], j % 2)), width=1.0, alpha=0.85))
                 i += n
             return Layers(extent, layers, xlabel="x", ylabel="y")
-        rgb = col.PALETTE[np.arange(K) % len(col.PALETTE)]
+        rgb = col.categorical(np.arange(K))
         if self.join:
             colours = np.concatenate([rgb, np.full((K, 1), 220, np.uint8)], 1)
             layers = [Lines.join(tracks, colors=colours, width=1.0)]
@@ -501,7 +501,7 @@ class Projection:
             n = [len(t) for t in tracks]
             xy = np.concatenate(tracks) if tracks else np.zeros((0, 2))
             if K == 1:
-                layers = [Points(xy, color="#1d3a6e", size=1.8 if len(xy) < 20000 else 1.2)]
+                layers = [Points(xy, color=col.hexa(col.ink("#1d3a6e")), size=1.8 if len(xy) < 20000 else 1.2)]
             else:
                 colours = np.repeat(np.concatenate([rgb, np.full((K, 1), 255, np.uint8)], 1), n, axis=0)
                 layers = [Points(xy, colors=colours, size=1.6)]

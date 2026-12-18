@@ -77,9 +77,10 @@ class Animation:
     def render_frame(self, i: int, extent=None, size=None, quality: float | None = None, like=None):
         """Frame i; ``like`` (the first frame's layers) keeps a 3D scene fixed across frames."""
         from ._fingerprint import CACHE, fingerprint
+        from ._theme import current
 
         q = self.quality if quality is None else quality
-        layers = CACHE.get(fingerprint("anim-frame", self.frame(i), extent, size, q),
+        layers = CACHE.get(fingerprint("anim-frame", current(), self.frame(i), extent, size, q),
                            lambda: self.frame(i).render(extent, size, q))
         if like is not None and like.space is not None and layers.space is not None:
             import dataclasses

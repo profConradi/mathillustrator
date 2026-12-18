@@ -4,29 +4,41 @@ from __future__ import annotations
 
 import numpy as np
 
-
-def _lut(anchors: list[tuple[float, tuple[int, int, int]]], n: int = 256) -> np.ndarray:
-    pos = np.array([a[0] for a in anchors])
-    rgb = np.array([a[1] for a in anchors], float)
-    t = np.linspace(0, 1, n)
-    return np.stack([np.interp(t, pos, rgb[:, k]) for k in range(3)], -1).astype(np.uint8)
+from ._theme import current
+from ._theme import lut as _lut
 
 
-INFERNO = _lut([(0, (0, 0, 4)), (0.13, (31, 12, 72)), (0.25, (85, 15, 109)), (0.38, (136, 34, 106)),
-                (0.5, (186, 54, 85)), (0.63, (227, 89, 51)), (0.75, (249, 140, 10)), (0.88, (249, 201, 50)),
-                (1, (252, 255, 164))])
-VIRIDIS = _lut([(0, (68, 1, 84)), (0.25, (59, 82, 139)), (0.5, (33, 145, 140)), (0.75, (94, 201, 98)),
-                (1, (253, 231, 37))])
-# Diverging, sharp at zero: negative = stable (brown -> yellow), positive = chaotic (black -> blue).
-NEG = _lut([(0, (45, 22, 0)), (0.55, (170, 105, 15)), (1, (255, 232, 110))])
-POS = _lut([(0, (8, 10, 28)), (0.5, (30, 60, 140)), (1, (120, 185, 255))])
+def categorical(i) -> np.ndarray:
+    """The theme's separate colours, by index (cyclically)."""
+    c = current().basins
+    return c[np.asarray(i) % len(c)]
 
-PALETTE = np.array([
-    (78, 121, 167), (242, 142, 43), (225, 87, 89), (118, 183, 178), (89, 161, 79), (237, 201, 72),
-    (176, 122, 161), (255, 157, 167), (156, 117, 95), (186, 176, 172), (134, 188, 182), (211, 114, 149),
-], np.uint8)
 
-NAN_RGB = (24, 24, 28)
+def ink(default, k: int = 0) -> tuple[int, int, int]:
+    """The theme's line colour (``k = 1``: the second one), or ``default`` if the theme leaves lines as they are."""
+    c = current().line
+    if c is None or k >= len(c):
+        return tuple(int(default[i:i + 2], 16) for i in (1, 3, 5)) if isinstance(default, str) else tuple(default)
+    return tuple(int(v) for v in c[k])
+
+
+def hexa(rgb) -> str:
+    return "#%02x%02x%02x" % tuple(int(v) for v in rgb)
+
+
+def tint(default, strength: float) -> np.ndarray:
+    """A light tint of the line colour on white, or ``default``."""
+    if current().line is None:
+        return np.array(default, np.uint8)
+    return (255 + (np.array(ink(default), float) - 255) * strength).astype(np.uint8)
+
+
+def phase(h: np.ndarray, s, v: np.ndarray) -> np.ndarray:
+    """Angle h in [0, 1) with brightness v: the theme's cycle, or the hue wheel with saturation s."""
+    c = current().phase
+    if c is None:
+        return hsv(h, s, v)
+    return _rgba((c[(h * (len(c) - 1)).astype(np.int32)] * np.asarray(v)[..., None]).astype(np.uint8))
 
 
 def _rgba(rgb: np.ndarray) -> np.ndarray:
@@ -36,11 +48,11 @@ def _rgba(rgb: np.ndarray) -> np.ndarray:
     return out
 
 
-def apply(lut: np.ndarray, t: np.ndarray, nan_rgb=NAN_RGB) -> np.ndarray:
+def apply(lut: np.ndarray, t: np.ndarray) -> np.ndarray:
     """t in [0, 1] (NaN allowed) -> RGBA."""
     tt = np.nan_to_num(np.clip(t, 0, 1), nan=0.0)
     rgb = lut[(tt * (len(lut) - 1)).astype(np.int32)]
-    rgb[~np.isfinite(t)] = nan_rgb
+    rgb[~np.isfinite(t)] = current().undecided[0]
     return _rgba(rgb)
 
 
@@ -61,23 +73,24 @@ def scalar_field(v: np.ndarray) -> np.ndarray:
     f = v[np.isfinite(v)]
     if f.size and np.all(f == np.round(f)):
         u = np.unique(f)
-        if u.size <= len(PALETTE):
+        if u.size <= len(current().basins):
             idx = np.searchsorted(u, np.nan_to_num(v, nan=u[0]))
-            rgb = PALETTE[idx % len(PALETTE)].copy()
-            rgb[~np.isfinite(v)] = NAN_RGB
+            rgb = categorical(idx)
+            rgb[~np.isfinite(v)] = current().undecided[0]
             return _rgba(rgb)
     if f.size and (f < 0).mean() > 0.02 and (f > 0).mean() > 0.02:
         return diverging(v)
     a, b = robust_range(v)
-    return apply(VIRIDIS, (v - a) / (b - a))
+    return apply(current().values, (v - a) / (b - a))
 
 
 def diverging(v: np.ndarray) -> np.ndarray:
     f = v[np.isfinite(v)]
     neg = np.percentile(-f[f < 0], 98) if (f < 0).any() else 1.0
     pos = np.percentile(f[f > 0], 98) if (f > 0).any() else 1.0
-    out = apply(NEG, 1 + np.maximum(v, -neg) / neg)
-    p = apply(POS, np.minimum(v, pos) / pos)
+    below, above = current().signed
+    out = apply(below, 1 + np.maximum(v, -neg) / neg)
+    p = apply(above, np.minimum(v, pos) / pos)
     m = v > 0
     out[m] = p[m]
     return out
@@ -100,7 +113,7 @@ def domain_colouring(w: np.ndarray) -> np.ndarray:
         frac = np.nan_to_num(m - np.floor(m), nan=0.0)  # NaN at zeros, poles and overflows
     h = np.nan_to_num(h, nan=0.0)
     v = 0.62 + 0.38 * frac**0.6
-    out = hsv(h.astype(np.float32), np.float32(0.82), v.astype(np.float32))
+    out = phase(h.astype(np.float32), np.float32(0.82), v.astype(np.float32))
     out[~np.isfinite(w)] = (255, 255, 255, 255)
     return out
 
@@ -115,7 +128,9 @@ def fate(escape: np.ndarray, label: np.ndarray, speed: np.ndarray, size: np.ndar
     """
     h, w = escape.shape
     out = np.empty((h, w, 4), np.uint8)
-    out[...] = (*NAN_RGB, 255)
+    flat, small, large = current().undecided
+    out[..., :3] = flat
+    out[..., 3] = 255
     if size is not None:
         und = np.isfinite(size) & ~np.isfinite(escape) & (label < 0)
         if und.sum() > 1:
@@ -124,19 +139,19 @@ def fate(escape: np.ndarray, label: np.ndarray, speed: np.ndarray, size: np.ndar
                 v = size[und]
                 t = np.argsort(np.argsort(v, kind="stable"), kind="stable") / max(v.size - 1, 1)  # equalised
                 t = 0.5 * t + 0.5 * np.clip((v - lo) / (hi - lo), 0, 1)  # half by rank, half by size
-                out[und, :3] = (NAN_RGB[0] + (235 - NAN_RGB[0]) * t)[:, None].astype(np.uint8)
+                out[und, :3] = (small + (large.astype(float) - small) * t[:, None]).astype(np.uint8)
     esc = np.isfinite(escape)
     if esc.any():
         e = escape[esc]
         a, b = 0.0, max(np.percentile(e, 99.5), 1.0)
         t = np.log1p(e - a) / np.log1p(b - a)
-        out[esc] = apply(INFERNO, 0.08 + 0.92 * t)
+        out[esc] = apply(current().escape, 0.08 + 0.92 * t)
     conv = label >= 0
     if conv.any():
         k = speed[conv].astype(float)
         kmax = max(np.percentile(k, 98), 2.0)
         bright = np.clip(1.0 - 0.55 * np.log1p(k) / np.log1p(kmax), 0.4, 1.0)
-        rgb = PALETTE[label[conv] % len(PALETTE)].astype(float) * bright[:, None]
+        rgb = categorical(label[conv]).astype(float) * bright[:, None]
         out[conv, :3] = rgb.astype(np.uint8)
     return out
 
@@ -151,6 +166,11 @@ def density(counts: np.ndarray, dark_on_light: bool = True) -> np.ndarray:
         cdf = np.cumsum(np.bincount(inv)) / hit.sum()
         logt = np.log1p(c[hit]) / np.log1p(c.max())
         t[hit] = 0.15 + 0.85 * (0.5 * logt + 0.5 * cdf[inv])
+    if current().density is not None:
+        palette, empty = current().density
+        out = apply(palette, t)
+        out[~hit, :3] = empty
+        return out
     g = 1.0 - t**0.55 if dark_on_light else t**0.55
     rgb = np.repeat((g * 255).astype(np.uint8)[..., None], 3, -1)
     if dark_on_light:  # a hint of ink colour
@@ -162,6 +182,10 @@ def speed_colours(s: np.ndarray, alpha: int = 230) -> np.ndarray:
     a, b = robust_range(np.log1p(s), 2, 98)
     t = (np.log1p(s) - a) / (b - a)
     lut = _lut([(0, (70, 90, 140)), (0.5, (40, 120, 120)), (1, (190, 70, 40))])
+    if current().name != "default" or "values" in dict(current().changed):
+        lut = current().values.astype(float)
+        light = lut @ (0.299, 0.587, 0.114)
+        lut = (lut * np.minimum(1, 150 / np.maximum(light, 1))[:, None]).astype(np.uint8)  # to be seen on white
     rgba = apply(lut, t)
     rgba[..., 3] = alpha
     return rgba
@@ -175,7 +199,8 @@ def density_by_label(x: np.ndarray, y: np.ndarray, label: np.ndarray, extent, si
     j = ((y1 - y) / (y1 - y0) * h).astype(np.int64)
     ok = (i >= 0) & (i < w) & (j >= 0) & (j < h)
     pix = j[ok] * w + i[ok]
-    lab = label[ok] % len(PALETTE)
+    colours = current().basins
+    lab = label[ok] % len(colours)
     n = np.bincount(pix, minlength=w * h).astype(float)
     out = np.empty((h * w, 4), np.uint8)
     out[:, 3] = 255
@@ -186,7 +211,7 @@ def density_by_label(x: np.ndarray, y: np.ndarray, label: np.ndarray, extent, si
     for k in np.unique(lab):
         m = lab == k
         c = np.bincount(pix[m], minlength=w * h)
-        rgb += c[:, None] * (PALETTE[k].astype(float) * 0.75)
+        rgb += c[:, None] * (colours[k].astype(float) * 0.75)
     has = n > 0
     rgb[has] /= n[has, None]
     t = np.log1p(n) / np.log1p(max(np.percentile(n[has], 99.5), 1.0))

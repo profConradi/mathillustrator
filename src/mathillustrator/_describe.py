@@ -30,6 +30,7 @@ from typing import Any
 import numpy as np
 
 from ._domain import Cycle, Integers, Interval, Plane
+from ._theme import DEFAULT, current
 from ._params import Param
 
 GRID = 128  # resolution of planar statistics
@@ -61,7 +62,10 @@ _SEEN: contextvars.ContextVar[dict | None] = contextvars.ContextVar("mi_describe
 def describe(obj: Any) -> Description:
     token = _SEEN.set({})
     try:
-        return Description(facts(obj))
+        out = facts(obj)
+        if current().text() != DEFAULT.text():
+            out["colour theme"] = current().text()
+        return Description(out)
     finally:
         _SEEN.reset(token)
 

@@ -90,14 +90,15 @@ def p23(page):
 
 
 def p24(page):
-    wait_until(page, "() => (window.__miViewers||[]).length >= 2 && window.__miViewers[0].marker")
+    wait_until(page, "() => (window.__miViewers||[]).length >= 2 && window.__miViewers.some(v => v.marker)")
     s0 = page.evaluate(MORE)
-    x, y = viewer_point(page, 0, 0.3, 0.5)  # p = 0.3: small clusters
+    a = next(i for i, v in enumerate(s0) if v["marker"] is not None)  # the atlas (registration order varies)
+    x, y = viewer_point(page, a, 0.3, 0.5)  # p = 0.3: small clusters
     page.mouse.click(x, y)
     page.wait_for_timeout(3000)
     s1 = page.evaluate(MORE)
-    check("24 clicking the atlas moves the marker", s1[0]["marker"] != s0[0]["marker"], f"{s0[0]['marker']} -> {s1[0]['marker']}")
-    check("24 the lattice panel re-rendered", s1[1]["updates"] > s0[1]["updates"])
+    check("24 clicking the atlas moves the marker", s1[a]["marker"] != s0[a]["marker"], f"{s0[a]['marker']} -> {s1[a]['marker']}")
+    check("24 the lattice panel re-rendered", s1[1 - a]["updates"] > s0[1 - a]["updates"])
     val = float(page.locator(".mi-param .mi-num").first.input_value())
     check("24 p took the clicked value", abs(val - 0.3) < 0.02, str(val))
 

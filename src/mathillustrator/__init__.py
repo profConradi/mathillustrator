@@ -39,6 +39,7 @@ from ._region import Region, area, components, section
 from ._sample import Sample, largest
 from ._sample import make_sample as sample
 from ._section import PoincareSection
+from ._theme import theme
 from ._relation import Relation, spectrum
 from ._relation import make_relation as relation
 from ._region import make_region as region
@@ -52,5 +53,5 @@ __all__ = [
     "Projection", "Raster", "Region", "Relation", "Sample", "animate", "area", "atlas", "attractor", "compare",
     "components", "contact_sheet", "controls", "cycle", "escape_time", "generate", "integers", "interval", "iterate",
     "largest", "lyapunov", "map", "overlay", "param", "period", "plane", "points", "project", "region", "relation",
-    "sample", "section", "spectrum", "static",
+    "sample", "section", "spectrum", "static", "theme",
 ]

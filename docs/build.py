@@ -47,6 +47,7 @@ NAV = [
     ("generation", "Generation", "Iterated function systems, groups of Möbius maps, L-systems, cellular automata."),
     ("random-and-relations", "Random and relations", "Samplers and processes; relations drawn as graphs and chords."),
     ("operators", "Operators", "Atlases and invariants, contact sheets, compare and overlay, sections, projections, animations."),
+    ("colours", "Colours", "One line for the colours of the notebook: themes, roles, palettes."),
     ("agents", "Agents", "obj.describe(): text descriptions an agent can read."),
 ]
 STATIC = [("reference", "Reference"), ("gallery", "Gallery")]
@@ -199,7 +200,7 @@ REFERENCE = [
     ("Parameters", ["param", "points"]),
     ("Operators", ["atlas", "contact_sheet", "compare", "overlay", "section", "project", "animate"]),
     ("Invariants", ["period", "lyapunov", "attractor", "escape_time", "components", "area", "largest", "spectrum"]),
-    ("Display", ["controls", "static"]),
+    ("Display", ["theme", "controls", "static"]),
 ]
 METHODS = [  # (object, methods) documented after the functions
     ("Every object", mi.MathObject, ["at", "describe"]),

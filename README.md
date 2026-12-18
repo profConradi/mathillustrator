@@ -63,6 +63,8 @@ Operators combine objects:
 - `mi.atlas`: an invariant over parameter space;
 - `mi.contact_sheet`, `mi.compare`, `mi.overlay`, `mi.section`, `mi.project`, `mi.animate`.
 
+`mi.theme("dark")`, written once in the setup cell, chooses the colours of the whole notebook ([palettes](https://profconradi.github.io/mathillustrator/colours.html)).
+
 `obj.describe()` gives a text description of what an object shows, written for an AI agent working in the notebook.
 
 ## Support

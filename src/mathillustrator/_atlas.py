@@ -208,7 +208,7 @@ class Atlas:
             a, b = col.robust_range(y, 0, 100)
             pad = 0.08 * (b - a)
             ext = (lo, hi, a - pad, b + pad)
-            return Layers(ext, [Lines(np.stack([xs, y], -1), color="#2a4d8f", width=1.6)], aspect="auto",
+            return Layers(ext, [Lines(np.stack([xs, y], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.6)], aspect="auto",
                           xlabel=self.axes[0].name, ylabel=label, zoom="x")
         if getattr(self.obj, "random", False):  # realisations of a random object: mean and spread
             vals = np.real(v).astype(float)
@@ -221,9 +221,9 @@ class Atlas:
             bars = np.full((3 * n, 2), np.nan)
             bars[0::3] = np.stack([xs, mean - sd], -1)
             bars[1::3] = np.stack([xs, mean + sd], -1)
-            layers = [Lines(band, color="#2a4d8f", width=0, fill=np.array([[42, 77, 143, 40]], np.uint8)),
-                      Lines(bars, color="#2a4d8f", width=1.0, alpha=0.6),
-                      Lines(np.stack([xs, mean], -1), color="#2a4d8f", width=1.6)]
+            layers = [Lines(band, color=col.hexa(col.ink("#2a4d8f")), width=0, fill=np.array([[*col.ink("#2a4d8f"), 40]], np.uint8)),
+                      Lines(bars, color=col.hexa(col.ink("#2a4d8f")), width=1.0, alpha=0.6),
+                      Lines(np.stack([xs, mean], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.6)]
             return Layers(ext, layers, aspect="auto", xlabel=self.axes[0].name, ylabel=label, zoom="x",
                           title=f"mean ± sd of {vals.shape[1]} realisations")
         # set-valued: density of the values over each parameter column

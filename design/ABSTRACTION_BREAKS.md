@@ -52,3 +52,5 @@ Things that came close and should be watched:
   All three were solved generically with `mi.iterate(..., start=...)`. The definition receives a matrix when `start` returns one. Singular points stop. Undecided points are shaded by the size of their state, but only with `start=`: elsewhere, for example inside Julia sets or in the standard map, this shading would change pictures that are right as they are.
 
 - **Feigenbaum's universal function in the complex plane** (Simone's request) needed no new feature: the definition is the limit of rescaled iterates, and the same function gives the real graph, the domain colouring, the functional equation side by side and the dynamics, one call each. Its very fast growth showed three defects, all fixed generically: a smooth escape time that became negative, warnings on overflow, and false poles in `describe()`.
+
+- **Colours** (Simone's request): a `cmap=` option on each object would put a graphic choice next to the definition, and would be taken for a parameter of the definition. `mi.theme` sets the colours once for the notebook, by role. The limit is accepted: two pictures of the same kind cannot have different palettes.

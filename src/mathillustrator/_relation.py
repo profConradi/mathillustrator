@@ -238,7 +238,7 @@ class Relation(MathObject):
         many = len(i) > 2000
         if isinstance(on, Cycle) and types == 1:  # chords coloured by where they start
             hue = (i / max(n, 1)) % 1.0
-            rgb = col.hsv(hue, np.full_like(hue, 0.75), np.full_like(hue, 0.8))[..., :3]
+            rgb = col.phase(hue, np.full_like(hue, 0.75), np.full_like(hue, 0.8))[..., :3]
             rgba = np.concatenate([rgb, np.full((len(i), 1), 200, np.uint8)], 1)
             layers.append(Lines(segs, colors=rgba, width=0.8))
             theta = np.linspace(0, 2 * np.pi, 361)
@@ -246,7 +246,7 @@ class Relation(MathObject):
         else:
             for k in range(types):
                 m = np.repeat(t == k, 3)
-                layers.append(Lines(segs[m], color="#%02x%02x%02x" % tuple(col.PALETTE[k % len(col.PALETTE)]),
+                layers.append(Lines(segs[m], color=col.hexa(col.categorical(k)),
                                     width=0.6 if many else 1.6, alpha=0.5 if many else 0.9))
         if n <= 3000 and not isinstance(on, Cycle):
             layers.append(Points(pos, color="#111111", size=2.5 if n > 200 else 5.0))

@@ -446,10 +446,11 @@ def _sheet_selected(sheet) -> int:
 def show_sheet(sheet) -> Any:
     from ._fingerprint import CACHE
     from ._layers import Layers
+    from ._theme import current
 
     m = viewer_slot("sheet")
     o = viewer_slot("sheet-object")
-    key = fingerprint(sheet)
+    key = fingerprint(sheet, current())
     tw, th = sheet.thumb
     size = (sheet.cols * (tw + 6) - 6, sheet.rows * (th + 14 + 6))
     labels = [sheet.label(i) for i in range(len(sheet.cells))]

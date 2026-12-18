@@ -335,18 +335,25 @@ def _map(m) -> dict:
     if out_kind == "complex":
         f = np.asarray(vals[0], complex)
         a = np.abs(f)
-        zeros, poles = _winding_points(np.angle(f), X, Y)
-        out["summary"] = {"zeros": zeros, "poles": poles, "|f| range": _range(a),
+        zeros, poles, unresolved = _winding_points(
+            lambda x, y: np.angle(np.asarray(m.evaluate((x + 1j * y,) if m.input == "complex" else (x, y))[0], complex)),
+            np.angle(f), X, Y)
+        out["summary"] = {"zeros": zeros, "poles": poles, **unresolved, "|f| range": _range(a),
                           "non-finite": _frac(~np.isfinite(f))}
     elif out_kind == "scalar":
         g = np.real(vals[0]).astype(float)
         out["summary"] = {"range": _range(g), "fraction > 0": _frac(g > 0), "non-finite": _frac(~np.isfinite(g))}
     else:
         u, v = (np.real(c).astype(float) for c in vals[:2])
-        eq, anti = _winding_points(np.arctan2(v, u), X, Y)
+
+        def angle(x, y):
+            a, b = m.evaluate((x + 1j * y,) if m.input == "complex" else (x, y))[:2]
+            return np.arctan2(np.real(b).astype(float), np.real(a).astype(float))
+
+        eq, anti, unresolved = _winding_points(angle, np.arctan2(v, u), X, Y)
         out["summary"] = {"|field| range": _range(np.hypot(u, v)),
                           "equilibria of index +1 (nodes, foci, centres)": eq,
-                          "equilibria of index -1 (saddles)": anti}
+                          "equilibria of index -1 (saddles)": anti, **unresolved}
     return out
 
 
@@ -779,29 +786,42 @@ def _jumps(xs, v, name) -> list:
 # =====================================================================================
 
 
-def _winding_points(theta, X, Y) -> tuple[list, list]:
+def _winding_points(angle, theta, X, Y) -> tuple[list, list, dict]:
     """Points where the angle winds by +2 pi / -2 pi around a grid cell: zeros, poles
-    (of a complex function) or equilibria of index +1 / -1 (of a vector field)."""
+    (of a complex function) or equilibria of index +1 / -1 (of a vector field).
+
+    ``theta`` is the angle on the grid and ``angle(x, y)`` computes it elsewhere. The grid only finds
+    candidates: where the angle turns many times inside a cell it gives false ones, so the winding is
+    computed again on a fine contour, and cells still too coarse are counted as unresolved."""
     def d(a, b):
         return np.angle(np.exp(1j * (b - a)))
 
     t = theta
-    w = (d(t[:-1, :-1], t[:-1, 1:]) + d(t[:-1, 1:], t[1:, 1:]) + d(t[1:, 1:], t[1:, :-1])
-         + d(t[1:, :-1], t[:-1, :-1]))
-    w = np.where(np.isfinite(w), w, 0) / (2 * np.pi)
-    # the cell is walked (0,0) -> (0,1) -> (1,1) -> (1,0): counter-clockwise only if x grows along
-    # columns and y along rows; row 0 of a picture grid is the top, so usually it is clockwise
-    w = w * np.sign((X[0, 1] - X[0, 0]) * (Y[1, 0] - Y[0, 0]))
-    cx = (X[:-1, :-1] + X[1:, 1:]) / 2
-    cy = (Y[:-1, :-1] + Y[1:, 1:]) / 2
-    plus, minus = [], []
-    for sign, out in ((1, plus), (-1, minus)):
-        mask = np.round(w) * sign >= 1
-        for i, j in zip(*np.nonzero(mask)):
-            out.append(_val(complex(cx[i, j], cy[i, j])))
+    with np.errstate(all="ignore"):
+        w = (d(t[:-1, :-1], t[:-1, 1:]) + d(t[:-1, 1:], t[1:, 1:]) + d(t[1:, 1:], t[1:, :-1])
+             + d(t[1:, :-1], t[:-1, :-1]))
+    cand = np.abs(np.where(np.isfinite(w), w, 0)) > np.pi
+    cx = ((X[:-1, :-1] + X[1:, 1:]) / 2)[cand]
+    cy = ((Y[:-1, :-1] + Y[1:, 1:]) / 2)[cand]
+    plus, minus, unresolved = [], [], 0
+    if cx.size:
+        # the cell's boundary, counter-clockwise, 5% larger so that a zero on an edge is inside
+        e, o = np.linspace(-1, 1, 40, endpoint=False), np.ones(40)
+        hx, hy = 1.05 * abs(X[0, 1] - X[0, 0]) / 2, 1.05 * abs(Y[1, 0] - Y[0, 0]) / 2
+        bx, by = hx * np.concatenate([e, o, -e, -o]), hy * np.concatenate([-o, e, o, -e])
+        with np.errstate(all="ignore"):
+            t = np.broadcast_to(angle(cx[:, None] + bx, cy[:, None] + by), (cx.size, bx.size))
+            step = d(t, np.roll(t, -1, axis=1))
+        ok = np.all(np.abs(step) < 2, axis=1)  # False for NaN
+        turns = np.round(np.where(ok, step.sum(axis=1), 0) / (2 * np.pi))
+        plus = [_val(complex(x, y)) for x, y in zip(cx[turns >= 1], cy[turns >= 1])]
+        minus = [_val(complex(x, y)) for x, y in zip(cx[turns <= -1], cy[turns <= -1])]
+        unresolved = int((~ok).sum())
+
     def cap(lst):
         return lst if len(lst) <= LIST_MAX * 2 else lst[: LIST_MAX * 2] + [f"... {len(lst) - 2 * LIST_MAX} more"]
-    return cap(plus), cap(minus)
+    note = {"unresolved grid cells (the angle turns too fast to count zeros there)": unresolved} if unresolved else {}
+    return cap(plus), cap(minus), note
 
 
 def _roots(x, y) -> Any:

@@ -937,7 +937,10 @@ def escape_and_convergence(obj: Iterate, state: tuple, values: dict, steps: int,
             c = ~e & (d <= tol * (1 + nrm))
             if e.any():
                 x = nrm[e]
-                escape[ids[e]] = np.where(np.isfinite(x), n + 1 - np.log2(np.maximum(np.log(x) / logR, 1e-12)), n)
+                # the smooth time assumes growth like z^2; a map that grows much faster would give large negative
+                # times, so it stays within one step of n, and an overflow counts as the fastest growth
+                t = np.where(np.isfinite(x), n + 1 - np.log2(np.maximum(np.log(x) / logR, 1e-12)), -np.inf)
+                escape[ids[e]] = np.maximum(t, max(n - 1, 0))
             if c.any():
                 conv[ids[c]] = n
                 for j in range(len(final)):

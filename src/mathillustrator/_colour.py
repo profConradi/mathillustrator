@@ -97,7 +97,8 @@ def domain_colouring(w: np.ndarray) -> np.ndarray:
     with np.errstate(all="ignore"):
         h = (np.angle(w) / (2 * np.pi)) % 1.0
         m = np.log2(np.abs(w))
-    frac = np.nan_to_num(m - np.floor(m), nan=0.0)
+        frac = np.nan_to_num(m - np.floor(m), nan=0.0)  # NaN at zeros, poles and overflows
+    h = np.nan_to_num(h, nan=0.0)
     v = 0.62 + 0.38 * frac**0.6
     out = hsv(h.astype(np.float32), np.float32(0.82), v.astype(np.float32))
     out[~np.isfinite(w)] = (255, 255, 255, 255)

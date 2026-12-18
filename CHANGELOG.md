@@ -12,6 +12,14 @@
 
 **Example:** `examples/matrix_square_roots.py`, Newton's method for square roots of 2 × 2 matrices (Northshield, 2010).
 
+**Example:** `examples/feigenbaum.py`, Feigenbaum's universal function in the complex plane.
+
+**Fixes**, for functions that grow very fast:
+
+- points that escape in one step are no longer drawn as undecided;
+- an overflow gives no numerical warnings in domain colouring;
+- `describe()` checks each zero and pole on a fine contour, and counts the grid cells it cannot resolve. It used to report false poles where the argument turns quickly.
+
 **`describe()`** extracts a lambda correctly when it is written inside a call that spans several lines.
 
 ## 0.1.0 — first release

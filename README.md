@@ -32,15 +32,12 @@ def newton(z, roots):
 mi.iterate(newton, roots=roots, on=mi.plane(-2, 2))
 ```
 
-<img src="docs/assets/newton.gif" width="360" alt="Newton basins changing while a root moves">
+<img src="https://raw.githubusercontent.com/profConradi/mathillustrator/main/docs/assets/newton.gif" width="360" alt="Newton basins changing while a root moves">
 
 ## Install
 
-The package is not on PyPI yet. Install it from GitHub:
-
 ```
-pip install git+https://github.com/profConradi/mathillustrator
-uv add git+https://github.com/profConradi/mathillustrator          # with uv
+pip install mathillustrator      # or: uv add mathillustrator
 ```
 
 Python 3.11 or later. To try it without installing anything, open the [documentation](https://profconradi.github.io/mathillustrator/): its pages run in the browser.
@@ -76,7 +73,7 @@ MathIllustrator relies on some marimo internals, such as cell lifecycles and the
 
 ## Contributing
 
-Contributions are welcome: new examples, problems for the gallery, bug reports. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Contributions are welcome: new examples, problems for the gallery, bug reports. See [CONTRIBUTING.md](https://github.com/profConradi/mathillustrator/blob/main/CONTRIBUTING.md).
 
 ## License
 

@@ -42,10 +42,10 @@ def _(mo):
     ## Install
 
     ```
-    pip install path/to/MathIllustrator      # or: uv add --editable path/to/MathIllustrator
+    pip install mathillustrator      # or: uv add mathillustrator
     ```
 
-    It needs Python ≥ 3.11, marimo ≥ 0.25.2, NumPy ≥ 2 and Pillow. Then, in a notebook:
+    It needs Python ≥ 3.11, marimo 0.26, NumPy ≥ 2 and Pillow. Then, in a notebook:
 
     ```python
     import mathillustrator as mi

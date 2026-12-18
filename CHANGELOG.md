@@ -1,33 +1,5 @@
 # Changelog
 
-## Unreleased
-
-**`mi.iterate(..., start=...)`.** The initial state can be given as a function of the point of the plane, so the plane can be a slice of a larger state space:
-
-- the state can be a matrix: `start=lambda s, t: [[s, t], [t, 1]]`, and the definition receives `X` as a matrix;
-- points where the map is undefined (a singular matrix) stop;
-- points that neither escape nor converge are shaded by the size of their state.
-
-**`mi.theme(...)`.** The colours of the whole notebook, chosen once in the setup cell:
-
-- four themes: `default`, `dark`, `print`, `colorblind`;
-- colours are given to roles (`escape`, `basins`, `values`, `signed`, `phase`, `density`, `undecided`, `line`), as the name of a palette or as a list of colours;
-- 16 sequential and 13 cyclic palettes, plus diverging and categorical ones.
-
-**`steps=` can be a `mi.param`**, so the number of steps can be a slider.
-
-**Example:** `examples/matrix_square_roots.py`, Newton's method for square roots of 2 × 2 matrices (Northshield, 2010).
-
-**Example:** `examples/feigenbaum.py`, Feigenbaum's universal function in the complex plane.
-
-**Fixes**, for functions that grow very fast:
-
-- points that escape in one step are no longer drawn as undecided;
-- an overflow gives no numerical warnings in domain colouring;
-- `describe()` checks each zero and pole on a fine contour, and counts the grid cells it cannot resolve. It used to report false poles where the argument turns quickly.
-
-**`describe()`** extracts a lambda correctly when it is written inside a call that spans several lines.
-
 ## 0.1.0 — first release
 
 **Modes**
@@ -75,3 +47,21 @@ Each mode reads a definition and chooses the picture from what the definition re
 **Platforms**
 
 - Runs in marimo 0.26 and in WebAssembly, with `marimo export html-wasm`.
+
+**`mi.iterate(..., start=...)`.** The initial state can be given as a function of the point of the plane, so the plane can be a slice of a larger state space:
+
+- the state can be a matrix: `start=lambda s, t: [[s, t], [t, 1]]`, and the definition receives `X` as a matrix;
+- points where the map is undefined (a singular matrix) stop;
+- points that neither escape nor converge are shaded by the size of their state.
+
+**`mi.theme(...)`.** The colours of the whole notebook, chosen once in the setup cell:
+
+- four themes: `default`, `dark`, `print`, `colorblind`;
+- colours are given to roles (`escape`, `basins`, `values`, `signed`, `phase`, `density`, `undecided`, `line`), as the name of a palette or as a list of colours;
+- 16 sequential and 13 cyclic palettes, plus diverging and categorical ones.
+
+**`steps=` can be a `mi.param`**, so the number of steps can be a slider.
+
+**Example:** `examples/matrix_square_roots.py`, Newton's method for square roots of 2 × 2 matrices (Northshield, 2010).
+
+**Example:** `examples/feigenbaum.py`, Feigenbaum's universal function in the complex plane.

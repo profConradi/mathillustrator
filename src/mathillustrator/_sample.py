@@ -164,6 +164,9 @@ class Sample(MathObject):
                     run.state = next(run.gen)
                 except StopIteration:
                     break
+                except Exception:
+                    run.gen = None  # a failed generator looks finished: start again, so that the error shows again
+                    raise
                 run.step += 1
             snap = np.array(run.state, copy=True) if run.state is not None else np.zeros(0, complex)
             if len(run.snapshots) > 400:

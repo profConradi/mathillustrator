@@ -31,6 +31,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 PAGES = DOCS / "pages"
+LESSONS = ROOT / "course"
 SITE = ROOT / "site"
 sys.path.insert(0, str(ROOT / "src"))
 
@@ -50,7 +51,18 @@ NAV = [
     ("colours", "Colours", "One line for the colours of the notebook: themes, roles, palettes."),
     ("agents", "Agents", "obj.describe(): text descriptions an agent can read."),
 ]
-STATIC = [("reference", "Reference"), ("gallery", "Gallery")]
+# (file stem in course/, title, one line) -- exported as editable pages course-<stem>.html
+COURSE = [
+    ("01_maps", "Maps", "Graphs, curves, functions of a complex variable, surfaces; sliders and points to drag."),
+    ("02_regions", "Regions", "Sets, curves given by an equation, subdivisions of the plane, sections of a solid."),
+    ("03_iteration", "Iteration", "Cobwebs, maps of the integers, periods, the road to chaos."),
+    ("04_planar_dynamics", "Dynamics in the plane", "Escape times, orbits, differential equations, basins."),
+    ("05_generation", "Generation", "Rows of cells, words drawn by a turtle, sets made of their own images."),
+    ("06_chance", "Chance", "Histograms, random points, processes, random lattices."),
+    ("07_relations", "Relations", "Conditions on two elements, functions on a clock, everything that can be reached."),
+    ("08_operators", "Operators", "Overlays, tables of pictures, films, measures of your own."),
+]
+STATIC = [("course", "Course"), ("reference", "Reference"), ("gallery", "Gallery")]
 
 
 # =====================================================================================
@@ -58,9 +70,20 @@ STATIC = [("reference", "Reference"), ("gallery", "Gallery")]
 # =====================================================================================
 
 
+def course_page(stem: str) -> str:
+    return "course-" + stem.replace("_", "-")
+
+
 def check_pages() -> None:
-    """Every page installs the current wheel and carries the same navigation line."""
+    """Every page installs the current wheel and carries the same navigation line; links lead to pages."""
     names = {n for n, _, _ in NAV} | {n for n, _ in STATIC} | {"index"}
+    lessons = [course_page(stem) for stem, _, _ in COURSE]
+    for i, (stem, _, _) in enumerate(COURSE):
+        src = (LESSONS / f"{stem}.py").read_text()
+        if WHEEL not in src:
+            raise SystemExit(f"course/{stem}.py does not install {WHEEL}")
+        if re.findall(r"mathillustrator/([\w-]+)\.html\)", src) != lessons[i + 1:i + 2]:
+            raise SystemExit(f"course/{stem}.py should link to the next lesson, and only to that")
     for stem, title, _ in NAV:
         src = (PAGES / f"{stem}.py").read_text()
         if WHEEL not in src:
@@ -92,6 +115,11 @@ def export_pages() -> None:
             print("export", out.name, flush=True)
             subprocess.run([*marimo, "export", "html-wasm", str(nb), "-o", str(out), *mode, "-f"], check=True,
                            capture_output=True)
+    for stem, _, _ in COURSE:
+        out = SITE / f"{course_page(stem)}.html"
+        print("export", out.name, flush=True)
+        subprocess.run([*marimo, "export", "html-wasm", str(LESSONS / f"{stem}.py"), "-o", str(out), "--mode", "edit",
+                        "-f"], check=True, capture_output=True)
     (SITE / "CLAUDE.md").unlink(missing_ok=True)  # written by the exporter; not part of the site
 
 
@@ -173,7 +201,8 @@ def build_index() -> None:
     png(hero, img / "hero.png", height=300)
     cards = "\n".join(f'<a class="card" href="{n}.html"><b>{html.escape(t)}</b><span>{html.escape(d)}</span></a>'
                       for n, t, d in NAV)
-    cards += ('\n<a class="card" href="reference.html"><b>Reference</b><span>Every function and object, '
+    cards += ('\n<a class="card" href="course.html"><b>Course</b><span>Eight lessons with exercises, checked as '
+              'you write.</span></a>\n<a class="card" href="reference.html"><b>Reference</b><span>Every function and object, '
               'from the docstrings.</span></a>\n<a class="card" href="gallery.html"><b>Gallery</b><span>The 30 '
               'problems of the test battery, each in at most five lines.</span></a>')
     body = f"""
@@ -188,10 +217,29 @@ mi.iterate(lambda z, c: z**2 + c, c=c, on=mi.plane(-1.6, 1.6))</code></pre>
 <img class="hero" src="img/hero.png" alt="Domain colouring of a rational function and a filled Julia set">
 <p>The pages of this documentation are live notebooks: Python runs in your browser (WebAssembly), so every
 picture can be zoomed, dragged and changed. A page takes a few seconds to start the first time, while Python
-loads; each page also has an editable version.</p>
+loads; each page also has an editable version. To learn by doing, follow the <a href="course.html">course</a>.</p>
 <div class="cards">{cards}</div>
 """
     (SITE / "index.html").write_text(page("MathIllustrator", body, "index"))
+
+
+def build_course() -> None:
+    cards = "\n".join(f'<a class="card" href="{course_page(s)}.html"><b>{i} · {html.escape(t)}</b>'
+                      f'<span>{html.escape(d)}</span></a>' for i, (s, t, d) in enumerate(COURSE, 1))
+    body = f"""
+<h1>Course</h1>
+<p class="lead">Learn MathIllustrator by using it: eight short lessons, with four exercises each.</p>
+<p>Every lesson explains a tool, shows a small example, and asks you to write a definition. A box under each exercise
+says whether the object is right or what is missing; a hint and a solution are there if you need them. The first
+exercises use the mathematics of school, the last one of each lesson (★) that of university. You need a little Python:
+functions, and what a NumPy array is.</p>
+<p>The lessons run in your browser. Open one, wait for Python to load, and press ▶ at the bottom right to run it.
+What you write stays in your browser: to keep it, download the notebook from the menu of the page. The same lessons are
+in the folder <a href="https://github.com/profConradi/mathillustrator/tree/main/course"><code>course/</code></a> of the
+repository, where they run faster.</p>
+<div class="cards">{cards}</div>
+"""
+    (SITE / "course.html").write_text(page("Course · MathIllustrator", body, "course"))
 
 
 REFERENCE = [
@@ -318,6 +366,7 @@ def build_static() -> None:
     SITE.mkdir(exist_ok=True)
     shutil.copy(DOCS / "style.css", SITE / "style.css")
     build_index()
+    build_course()
     build_reference()
     build_gallery()
 

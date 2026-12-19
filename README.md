@@ -17,6 +17,7 @@ mi.iterate(lambda z, c: z**2 + c, c=c, on=mi.plane(-1.6, 1.6))
 
 **[Documentation](https://profconradi.github.io/mathillustrator/)** — the pages are live notebooks that run in the browser (WebAssembly).
 
+- [Course](https://profconradi.github.io/mathillustrator/course.html): eight lessons with exercises, checked as you write.
 - [Gallery](https://profconradi.github.io/mathillustrator/gallery.html): 30 problems, each in at most five lines.
 - [Reference](https://profconradi.github.io/mathillustrator/reference.html)
 

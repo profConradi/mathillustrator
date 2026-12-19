@@ -22,6 +22,7 @@ def test_pages_are_consistent():
     finally:
         sys.path.pop(0)
     build.check_pages()  # raises SystemExit on a stale wheel name, a broken link or a wrong navigation line
+    assert {p.stem for p in (DOCS.parent / "course").glob("*.py")} == {n for n, _, _ in build.COURSE}
     assert {p.stem for p in PAGES} == {n for n, _, _ in build.NAV}
 
 

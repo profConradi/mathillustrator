@@ -23,7 +23,7 @@ async def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    [MathIllustrator](index.html) · [Getting started](getting-started.html) · [Concepts](concepts.html) · [Maps and regions](maps-and-regions.html) · [Dynamics](dynamics.html) · [Generation](generation.html) · [Random and relations](random-and-relations.html) · **Operators** · [Colours](colours.html) · [Agents](agents.html) · [Reference](reference.html) · [Gallery](gallery.html)
+    [MathIllustrator](index.html) · [Getting started](getting-started.html) · [Concepts](concepts.html) · [Maps and regions](maps-and-regions.html) · [Dynamics](dynamics.html) · [Generation](generation.html) · [Random and relations](random-and-relations.html) · **Operators** · [Colours](colours.html) · [Agents](agents.html) · [Course](course.html) · [Reference](reference.html) · [Gallery](gallery.html)
 
     *This page runs in your browser: every picture is computed here, in Python compiled to WebAssembly.
     To change the code, open the [editable version](operators.edit.html) and press ▶ (run all).*

@@ -6,6 +6,10 @@
 
 **`mi.relation`:** small graphs show their elements written on the nodes (at most 63 short ones, when the set has no positions of its own). `labels=False` removes them, `labels=True` always writes them.
 
+**`mi.sample`:** an error inside a process (a sampler with `yield`) is reported every time. Before, only the first drawing failed and the next ones showed the last good state.
+
+**Course:** eight lessons with exercises in `course/`, also on the documentation site. Each exercise has an automatic check, a hint and a solution.
+
 **Example:** `examples/calkin_wilf.py`, the Calkin–Wilf tree of the rational numbers and Newman's sequence.
 
 ## 0.1.0 — first release

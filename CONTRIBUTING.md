@@ -25,7 +25,7 @@ uv run marimo edit examples/playground.py
 
 ```
 MATHILLUSTRATOR_DISK_CACHE=0 uv run pytest          # about a minute
-uv run marimo check battery docs/pages examples
+uv run marimo check battery docs/pages examples course
 ```
 
 **Browser tests**, for changes to the viewer or the controls. They need Google Chrome:

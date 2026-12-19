@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 ROOT = Path(__file__).resolve().parents[2]
 SITE = ROOT / "site"
 sys.path.insert(0, str(ROOT / "docs"))
-from build import NAV  # noqa: E402
+from build import COURSE, NAV, course_page  # noqa: E402
 
 DRAWN = "(window.__miViewers||[]).filter(s => s.layers || (s.sheet && s.cells.filter(Boolean).length)).length"
 ERRS = "(window.__miViewers||[]).map(s => s.error).filter(Boolean)"
@@ -39,7 +39,8 @@ def main():
         shots = Path(args[i + 1])
         shots.mkdir(parents=True, exist_ok=True)
         args = args[:i] + args[i + 2:]
-    stems = args or [n for n, _, _ in NAV]
+    lessons = [course_page(n) for n, _, _ in COURSE]
+    stems = args or [n for n, _, _ in NAV] + lessons
     base = serve()
     ok_all = True
     with sync_playwright() as p:
@@ -48,7 +49,7 @@ def main():
         logs = []
         page.on("console", lambda m: logs.append(f"{m.type}: {m.text}"))
         page.on("pageerror", lambda e: logs.append(f"pageerror: {e}"))
-        for name in ["index", "reference", "gallery"]:
+        for name in ["index", "course", "reference", "gallery"]:
             r = page.goto(f"{base}/{name}.html")
             imgs = page.evaluate("Array.from(document.images).filter(i => !i.complete || i.naturalWidth === 0).length")
             ok = r.ok and imgs == 0
@@ -58,6 +59,8 @@ def main():
             logs.clear()
             t0 = time.time()
             page.goto(f"{base}/{stem}.html")
+            if stem in lessons:  # editable pages wait for "run all"
+                page.locator("[data-testid='run-button']").last.click(timeout=60_000)
             last, since = -1, time.time()
             while time.time() - t0 < 240:
                 n = page.evaluate(DRAWN)

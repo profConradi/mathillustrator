@@ -132,7 +132,7 @@ class Region(MathObject):
         rgba[0, strip, :3] = WALL
         ext = (lo + i0 - 0.5, lo + i1 - 0.5, 0.0, 1.0)
         title = f"{int(member.sum())} of {len(n)}"
-        return Layers((a, b, 0.0, 1.0), [Raster(rgba, ext, smooth=False)], aspect="auto", zoom="x",
+        return Layers((a, b, 0.0, 1.0), [Raster(rgba, ext, smooth=False, paper=True)], aspect="auto", zoom="x",
                       xlabel=self.state_names[0], ylabel="", title=title)
 
     # -- rendering -----------------------------------------------------------------------
@@ -147,7 +147,7 @@ class Region(MathObject):
         v = self.field(extent, (w, h))
         rgba = CACHE.get(fingerprint("region-rgba", col.current(), self, extent, w, h), lambda: paint(v, kind))
         labels = ("Re z", "Im z") if self.input == "complex" else tuple(self.state_names)
-        return Layers(extent, [Raster(rgba, extent)], xlabel=labels[0], ylabel=labels[1])
+        return Layers(extent, [Raster(rgba, extent, paper=True)], xlabel=labels[0], ylabel=labels[1])
 
 
 def paint(v: np.ndarray, kind: str) -> np.ndarray:

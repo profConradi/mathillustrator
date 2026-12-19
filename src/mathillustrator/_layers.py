@@ -16,6 +16,7 @@ class Raster:
     rgba: np.ndarray  # (h, w, 4) uint8, row 0 at the top
     extent: tuple[float, float, float, float]  # x0, x1, y0, y1
     smooth: bool = True  # False: crisp pixels (cells of an automaton)
+    paper: bool = False  # drawn on white paper: an overlay may see through the white
 
 
 @dataclass
@@ -134,7 +135,7 @@ def encode(rgba: np.ndarray, fmt: str) -> tuple[bytes, str]:
     from PIL import Image
 
     buf = io.BytesIO()
-    if fmt == "jpeg":
+    if fmt == "jpeg" and rgba[..., 3].min(initial=255) == 255:  # JPEG has no transparency
         Image.fromarray(np.ascontiguousarray(rgba[..., :3])).save(buf, "JPEG", quality=90)
         return buf.getvalue(), "image/jpeg"
     Image.fromarray(np.ascontiguousarray(rgba)).save(buf, "PNG", compress_level=1)

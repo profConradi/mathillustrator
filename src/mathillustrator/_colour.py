@@ -56,6 +56,16 @@ def apply(lut: np.ndarray, t: np.ndarray) -> np.ndarray:
     return _rgba(rgb)
 
 
+def off_white(rgba: np.ndarray) -> np.ndarray:
+    """The same picture without its white paper: white becomes transparent, a light tint becomes a
+    translucent colour. On a white background the result looks exactly like ``rgba``."""
+    c = rgba[..., :3].astype(np.float32)
+    a = (255 - c.min(-1, keepdims=True)) / 255
+    with np.errstate(all="ignore"):
+        ink = np.where(a > 0, 255 - (255 - c) / a, 255)
+    return np.concatenate([np.rint(ink), np.rint(a * rgba[..., 3:])], -1).astype(np.uint8)
+
+
 def robust_range(v: np.ndarray, lo: float = 1, hi: float = 99) -> tuple[float, float]:
     f = v[np.isfinite(v)]
     if f.size == 0:

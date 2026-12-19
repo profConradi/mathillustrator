@@ -9,6 +9,7 @@ of atlases, a comparison of a projection with an overlay, and so on.
 from __future__ import annotations
 
 import inspect
+from dataclasses import replace
 from typing import Any, Callable
 
 import numpy as np
@@ -236,7 +237,11 @@ def compare(*objs) -> Compare:
 
 
 class Overlay:
-    """Several objects drawn in one view (rasters first)."""
+    """Several objects drawn in one view.
+
+    From the bottom: opaque pictures (maps, fates), pictures on white paper (regions, whose outside is
+    transparent here), then curves and points. Within each group, the order of the arguments.
+    """
 
     mode = "overlay"
 
@@ -274,6 +279,8 @@ class Overlay:
         extent = tuple(extent or self.home() or self.objs[0].render(None, size, quality).extent)
         parts = [o.render(extent, size, quality) for o in self.objs]
         rasters = [L for p in parts for L in p.layers if isinstance(L, Raster)]
+        opaque = [L for L in rasters if not L.paper]
+        rasters = opaque + [replace(L, rgba=col.off_white(L.rgba)) for L in rasters if L.paper]
         vectors = [L for p in parts for L in p.layers if not isinstance(L, Raster)]
         first = parts[0]
         return Layers(extent, rasters + vectors, aspect=first.aspect, xlabel=first.xlabel, ylabel=first.ylabel)
@@ -294,7 +301,10 @@ class Overlay:
 
 
 def overlay(*objs) -> Overlay:
-    """Draw several objects in the same view: ``mi.overlay(table, orbit)``."""
+    """Draw several objects in the same view: ``mi.overlay(table, orbit)``.
+
+    Regions are transparent outside the set, so ``mi.overlay(f, region)`` shows the region on the map of ``f``.
+    """
     return Overlay(*objs)
 
 

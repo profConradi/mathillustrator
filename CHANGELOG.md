@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+**`mi.overlay`:** a region is now transparent outside the set and translucent inside, so `mi.overlay(f, region)` shows the region on the map of `f`, and two regions show their intersection. The order of the arguments no longer hides a region behind a map. A region on its own looks as before.
+
 ## 0.1.0 — first release
 
 **Modes**

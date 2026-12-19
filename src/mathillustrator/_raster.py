@@ -67,7 +67,9 @@ def draw(layers: Layers, size: tuple[int, int], background=(255, 255, 255)) -> n
             src = Image.fromarray(np.ascontiguousarray(L.rgba))
             src = src.resize((pw, ph), Image.BILINEAR if L.smooth else Image.NEAREST)
             src = src.convert("RGBA")
-            img.paste(src, (int(round(x0)), int(round(top))), src)
+            over = Image.new("RGBA", img.size, (0, 0, 0, 0))
+            over.paste(src, (int(round(x0)), int(round(top))))
+            img.alpha_composite(over)
         elif isinstance(L, Lines):
             _lines(img, L, X, Y)
         elif isinstance(L, Points):

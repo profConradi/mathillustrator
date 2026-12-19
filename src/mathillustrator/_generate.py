@@ -486,7 +486,7 @@ class Generate(MathObject):
         w, h = _scaled(size, quality)
         z, which = self.limit_points()
         rgba = col.density_by_label(z.real, z.imag, which, extent, (w, h))
-        return Layers(extent, [Raster(rgba, extent)], xlabel=names[0], ylabel=names[1])
+        return Layers(extent, [Raster(rgba, extent, paper=True)], xlabel=names[0], ylabel=names[1])
 
     def _image_layers(self) -> list:
         imgs, lev, first = self.images()

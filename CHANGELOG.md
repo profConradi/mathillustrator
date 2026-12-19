@@ -4,6 +4,10 @@
 
 **`mi.overlay`:** a region is now transparent outside the set and translucent inside, so `mi.overlay(f, region)` shows the region on the map of `f`, and two regions show their intersection. The order of the arguments no longer hides a region behind a map. A region on its own looks as before.
 
+**`mi.relation`:** small graphs show their elements written on the nodes (at most 63 short ones, when the set has no positions of its own). `labels=False` removes them, `labels=True` always writes them.
+
+**Example:** `examples/calkin_wilf.py`, the Calkin–Wilf tree of the rational numbers and Newman's sequence.
+
 ## 0.1.0 — first release
 
 **Modes**

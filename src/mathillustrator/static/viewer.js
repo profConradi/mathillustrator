@@ -153,6 +153,17 @@ export default {
       }
       ctx.globalAlpha = 1;
     }
+    function drawTexts(L) {
+      ctx.font = `${L.size}px system-ui, sans-serif`; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      const r = R(), h = L.size + 3;
+      L.text.forEach((t, k) => {
+        const px = X(L.xy[2 * k]), py = Y(L.xy[2 * k + 1]);
+        if (!(px >= r.x && px <= r.x + r.w && py >= r.y && py <= r.y + r.h)) return;
+        const w = ctx.measureText(t).width + 4;
+        ctx.fillStyle = "rgba(255,255,255,0.92)"; ctx.fillRect(px - w / 2, py - h / 2, w, h);
+        ctx.fillStyle = L.color; ctx.fillText(t, px, py);
+      });
+    }
     function drawTitle() {
       const s = st.spec || {}, r = R();
       const title = st.anim && st.layers && st.layers.title !== undefined ? st.layers.title : s.title;
@@ -234,6 +245,7 @@ export default {
         ctx.drawImage(L.bmp, X(e[0]), top, X(e[1]) - X(e[0]), bottom - top);
       } else if (L.type === "lines") drawLines(L);
       else if (L.type === "points") drawPoints(L);
+      else if (L.type === "texts") drawTexts(L);
     }
     function fitAspect(v, r, aspect) {
       // letterbox an extent to the aspect of a rectangle (equal scales on both axes)

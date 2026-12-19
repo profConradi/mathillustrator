@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ._layers import Layers, Lines, Points, Raster, camera
+from ._layers import Layers, Lines, Points, Raster, Texts, camera
 
 SS = 2  # supersampling factor for vector layers
 
@@ -74,6 +74,8 @@ def draw(layers: Layers, size: tuple[int, int], background=(255, 255, 255)) -> n
             _lines(img, L, X, Y)
         elif isinstance(L, Points):
             _points(img, L, X, Y)
+        elif isinstance(L, Texts):
+            _texts(img, L, X, Y)
     return np.asarray(img.resize((w, h), Image.LANCZOS))
 
 
@@ -141,6 +143,23 @@ def _points(img, L: Points, X, Y) -> None:
             m = (i >= 0) & (i < W) & (j >= 0) & (j < H)
             layer[j[m], i[m]] = cols[m]
     img.alpha_composite(Image.fromarray(layer))
+
+
+def _texts(img, L: Texts, X, Y) -> None:
+    from PIL import Image, ImageDraw, ImageFont
+
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    font = ImageFont.load_default(L.size * SS)
+    h = (L.size + 3) * SS
+    for (x, y), t in zip(np.asarray(L.xy, float), L.text):
+        if not (np.isfinite(x) and np.isfinite(y)):
+            continue
+        px, py = float(X(x)), float(Y(y))
+        w = d.textlength(t, font=font) + 4 * SS
+        d.rectangle((px - w / 2, py - h / 2, px + w / 2, py + h / 2), fill=(255, 255, 255, 235))
+        d.text((px, py), t, fill=_hex(L.color) + (255,), font=font, anchor="mm")
+    img.alpha_composite(layer)
 
 
 def to_png(layers: Layers, size) -> bytes:

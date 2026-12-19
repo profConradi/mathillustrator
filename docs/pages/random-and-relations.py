@@ -152,6 +152,9 @@ def _(mo):
     the set is the closure of `start` under the relation. Without positions, the graph is laid out from its
     distances.
 
+    A small graph laid out this way has its elements written on the nodes (at most 63, if they are short).
+    `labels=False` removes them, `labels=True` always writes them.
+
     Times tables on a circle: $k \mapsto mk \bmod 200$.
     """)
 

@@ -14,7 +14,8 @@ the plane, used as positions). With ``start=`` the set is the closure of ``start
 under the relation -- a Cayley graph from generators, an orbit of a group action.
 
 Where the set has no positions of its own, the graph is laid out by stress
-majorisation on graph distances.
+majorisation on graph distances. A small graph laid out this way shows its elements
+written on the nodes; ``labels=False`` takes them away, ``labels=True`` always writes them.
 """
 
 from __future__ import annotations
@@ -28,11 +29,14 @@ from . import _colour as col
 from . import _geometry as geo
 from ._domain import Cycle, Integers
 from ._fingerprint import CACHE, fingerprint
-from ._layers import Layers, Lines, Points
+from ._layers import Layers, Lines, Points, Texts
 from ._objects import PLANE_SIZE, MathObject, _name, resolve
 from ._params import Param
 
 MAX_ELEMENTS = 5000
+MAX_LABELS = 63  # more nodes than this, or longer labels: no labels unless asked for
+MAX_LABEL_LENGTH = 8
+MIN_LABEL_SIZE = 240  # pixels: thumbnails have no automatic labels
 
 
 def _adjacency_matrix(matrix):
@@ -44,12 +48,15 @@ class Relation(MathObject):
 
     mode = "relation"
 
-    def __init__(self, r, /, on=None, start=None, **params):
+    def __init__(self, r, /, on=None, start=None, labels=None, **params):
         if not callable(r):
             params = {**params, "matrix": np.asarray(r)}
             r = _adjacency_matrix
         super().__init__(r, params, on)
         self.start = start
+        if labels not in (None, True, False):
+            raise TypeError("labels= is True, False or None (automatic: small graphs only)")
+        self.labels = labels
         self.arity = len(self.state_names)
         if self.arity not in (0, 1, 2):
             raise TypeError(f"{_name(r)}: a relation takes one element (its image) or two (a predicate on pairs)")
@@ -59,7 +66,7 @@ class Relation(MathObject):
             raise TypeError("give the set: on=mi.cycle(n), mi.integers(lo, hi), a list of elements, or start=")
 
     def _options(self):
-        return {"start": repr(self.start)}
+        return {"start": repr(self.start), "labels": self.labels}
 
     def handles(self) -> list[dict]:
         return []
@@ -250,8 +257,20 @@ class Relation(MathObject):
                                     width=0.6 if many else 1.6, alpha=0.5 if many else 0.9))
         if n <= 3000 and not isinstance(on, Cycle):
             layers.append(Points(pos, color="#111111", size=2.5 if n > 200 else 5.0))
+        if self.labels is not False and (text := self._labels(size)):
+            layers.append(Texts(pos, text))
         title = f"{n} elements · {len(i)} {'pairs' if self.arity == 2 else 'edges'}"
         return Layers(tuple(extent or self.home()), layers, title=title)
+
+    def _labels(self, size) -> list[str]:
+        """The elements as text; empty if the labels are automatic and would not be readable."""
+        el = self.elements()
+        if self.labels is None:
+            placed = isinstance(resolve(self.on), Cycle) or (isinstance(el, np.ndarray) and np.iscomplexobj(el))
+            if placed or len(el) > MAX_LABELS or min(size or self.default_size()) < MIN_LABEL_SIZE:
+                return []
+        text = [_label(x) for x in (el.tolist() if isinstance(el, np.ndarray) else el)]
+        return [] if self.labels is None and max(map(len, text), default=0) > MAX_LABEL_LENGTH else text
 
     def __repr__(self) -> str:
         return f"<mi.relation {_name(self.fn)} on {len(self.elements())} elements>"
@@ -259,6 +278,20 @@ class Relation(MathObject):
 
 def _listed(out) -> list:
     return list(out) if isinstance(out, list) else [out]
+
+
+def _label(x) -> str:
+    """An element as short text: 3/2, 0.25, 2130 for the permutation (2, 1, 3, 0), [1 2; 0 1] for a matrix."""
+    if isinstance(x, (float, complex, np.floating, np.complexfloating)):
+        return f"{x:.4g}"
+    if isinstance(x, np.ndarray):
+        return "[" + "; ".join(" ".join(_label(v) for v in row) for row in np.atleast_2d(x).tolist()) + "]"
+    if isinstance(x, (tuple, list)):
+        parts = [_label(v) for v in x]
+        return ("" if parts and all(len(p) == 1 for p in parts) else ",").join(parts) or "()"
+    if isinstance(x, (set, frozenset)):
+        return "{" + ",".join(sorted(map(_label, x))) + "}"
+    return str(x)
 
 
 def _key(x):
@@ -322,14 +355,18 @@ def stress_layout(A: np.ndarray, dim: int = 2, iterations: int = 300, seed: int 
     return X - X.mean(0)
 
 
-def make_relation(r, /, on=None, start=None, **params) -> Relation:
+def make_relation(r, /, on=None, start=None, labels=None, **params) -> Relation:
     """Relational mode.
 
     ``mi.relation(lambda k, m: m * k, on=mi.cycle(200), m=m)`` -- times tables on a circle;
     ``mi.relation(lambda p, q, r: abs(p - q) < r, on=points, r=r)`` -- a geometric graph;
     ``mi.relation(lambda g: [g * a, g * b], start=e)`` -- the Cayley graph of <a, b>.
+
+    ``labels``: the elements written on the nodes. By default they appear when there are at most
+    63 short ones and the set has no positions of its own; ``labels=False`` removes them,
+    ``labels=True`` always writes them.
     """
-    return Relation(r, on=on, start=start, **params)
+    return Relation(r, on=on, start=start, labels=labels, **params)
 
 
 # =====================================================================================

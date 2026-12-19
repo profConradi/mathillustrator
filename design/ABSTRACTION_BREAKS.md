@@ -56,3 +56,5 @@ Things that came close and should be watched:
 - **Colours** (Simone's request): a `cmap=` option on each object would put a graphic choice next to the definition, and would be taken for a parameter of the definition. `mi.theme` sets the colours once for the notebook, by role. The limit is accepted: two pictures of the same kind cannot have different palettes.
 
 - **Regions in `mi.overlay`** were opaque, also outside the set, and hid what was beneath. Fixed generically, without a new option: pictures drawn on white paper (regions, generated points coloured by generator) lose the white in an overlay and look the same on a white background. Opaque pictures (maps, fates) always go to the bottom; of two of them only the last one is visible.
+
+- **The Calkin–Wilf tree** (Simone's request) was one call to `mi.relation`, but the nodes did not say which fraction they were. `mi.relation` now writes the elements of small graphs on the nodes; `labels=` (approved by Simone) turns this off or on. Still missing: a top-down layout for trees.

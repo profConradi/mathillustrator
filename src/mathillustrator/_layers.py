@@ -51,6 +51,16 @@ class Points:
 
 
 @dataclass
+class Texts:
+    """Short labels centred on points, on a small white plate; their size is in pixels, at any zoom."""
+
+    xy: np.ndarray  # (n, 2)
+    text: list[str]
+    color: str = "#111111"
+    size: float = 11.0
+
+
+@dataclass
 class Layers:
     extent: tuple[float, float, float, float]
     layers: list = field(default_factory=list)
@@ -92,6 +102,9 @@ class Layers:
                 if layer.colors is not None:
                     d["colors"] = add(np.asarray(layer.colors, np.uint8).tobytes())
                 out.append(d)
+            elif isinstance(layer, Texts):
+                out.append({"type": "texts", "blob": add(np.asarray(layer.xy, np.float32).tobytes()),
+                            "text": list(layer.text), "color": layer.color, "size": layer.size, "dim": 2})
         spec = {"extent": [float(v) for v in self.extent], "aspect": self.aspect, "xlabel": self.xlabel,
                 "ylabel": self.ylabel, "zoom": self.zoom, "title": self.title, "ydown": self.ydown, "layers": out}
         if self.space is not None:

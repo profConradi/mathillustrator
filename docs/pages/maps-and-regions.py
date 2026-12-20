@@ -15,7 +15,7 @@ async def _():
     if sys.platform == "emscripten":
         import micropip
 
-        await micropip.install(str(mo.notebook_location() / "public" / "mathillustrator-0.1.0-py3-none-any.whl"))
+        await micropip.install(str(mo.notebook_location() / "public" / "mathillustrator-0.1.1-py3-none-any.whl"))
     import mathillustrator as mi
     return mi, mo, np
 

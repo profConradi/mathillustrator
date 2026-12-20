@@ -44,7 +44,7 @@ from ._relation import Relation, spectrum
 from ._relation import make_relation as relation
 from ._region import make_region as region
 
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 from ._describe import Description
 
 __all__ = [

@@ -62,8 +62,9 @@ def _period(obj: Iterate, transient=None, window=None, tol=1e-6, pmax=64, seeds=
     _need_iterate(obj, "period")
     state, vals, M, K = obj.batch(obj.seed_state(seeds))
     if not obj.flow:
-        state, _ = obj.run(state, vals, transient or 2000)
-        _, rec = obj.run(state, vals, 2 * pmax + 1, record=2 * pmax + 1, start=transient or 2000)
+        n0 = 2000 if transient is None else int(transient)
+        state, _ = obj.run(state, vals, n0)
+        _, rec = obj.run(state, vals, 2 * pmax + 1, record=2 * pmax + 1, start=n0)
         last = rec[-1]
         scale = 1 + np.max(np.abs(last), axis=0)
         out = np.full(last.shape[-1], np.nan)
@@ -74,8 +75,8 @@ def _period(obj: Iterate, transient=None, window=None, tol=1e-6, pmax=64, seeds=
             out[ok] = p
         return _squeeze(out.reshape(M, K))
     dt = obj.dt
-    n0 = int((transient or 60.0) / dt)
-    n1 = int((window or 60.0) / dt)
+    n0 = int((60.0 if transient is None else transient) / dt)
+    n1 = int((60.0 if window is None else window) / dt)
     state, _ = obj.run(state, vals, n0)
     _, rec = obj.run(state, vals, n1, record=n1, start=n0)
     x = np.real(rec[:, 0, :])  # (n1, N)

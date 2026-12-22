@@ -277,45 +277,10 @@ def region_masks(obj: Region, resolution: int, kind: str | None = None, chunk_pi
 
 
 def count_components(mask: np.ndarray) -> np.ndarray:
-    """Number of 8-connected components of each image of a batch (B, H, W) of booleans.
+    """Number of 8-connected components of each image of a batch (B, H, W) of booleans."""
+    from ._sample import component_stats
 
-    Union-find on the set pixels only (vectorised hooking + pointer jumping), so thin
-    sets such as curves cost little.
-    """
-    B, H, W = mask.shape
-    m = np.ascontiguousarray(mask)
-    idx = np.flatnonzero(m)
-    if idx.size == 0:
-        return np.zeros(B, np.int64)
-    pos = np.full(m.size, -1, np.int64)
-    pos[idx] = np.arange(idx.size)
-    yy = (idx // W) % H
-    xx = idx % W
-    us, vs = [], []
-    for dy, dx in ((0, 1), (1, 0), (1, 1), (1, -1)):
-        ok = (yy + dy < H) & (xx + dx >= 0) & (xx + dx < W)
-        src = idx[ok]
-        dst = src + dy * W + dx
-        hit = m.ravel()[dst]
-        us.append(pos[src[hit]])
-        vs.append(pos[dst[hit]])
-    u, v = np.concatenate(us), np.concatenate(vs)
-    lab = np.arange(idx.size)
-    while True:
-        lu, lv = lab[u], lab[v]
-        ne = lu != lv
-        if not ne.any():
-            break
-        u, v = u[ne], v[ne]  # edges inside one component never matter again
-        lu, lv = lu[ne], lv[ne]
-        lab[np.maximum(lu, lv)] = np.minimum(lu, lv)  # hook roots; lost races are retried
-        while True:
-            nl = lab[lab]
-            if np.array_equal(nl, lab):
-                break
-            lab = nl
-    roots = np.flatnonzero(lab == np.arange(idx.size))
-    return np.bincount(idx[roots] // (H * W), minlength=B)
+    return component_stats(mask)[0]
 
 
 def _components(obj, resolution=48):

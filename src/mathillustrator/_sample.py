@@ -31,7 +31,7 @@ from . import _geometry as geo
 from ._domain import Plane
 from ._fingerprint import CACHE, fingerprint
 from ._layers import Layers, Lines, Points, Raster
-from ._objects import GRAPH_SIZE, PLANE_SIZE, MathObject, _name, _scaled
+from ._objects import GRAPH_SIZE, PLANE_SIZE, MathObject, _name, _scaled, call_in_order
 from ._params import Param
 
 MAX_CALLS = 4000
@@ -86,7 +86,7 @@ class Sample(MathObject):
         """One call of the sampler: one batch, or one realisation."""
         vals = self.values() if values is None else values
         with np.errstate(all="ignore"):
-            return self.fn(rng, **self._kw(vals))
+            return call_in_order(self.fn, self.state_names, (rng,), self._kw(vals), self._order)
 
     def kind(self) -> str:
         """'points', 'values' or 'lattice', from one draw."""
@@ -157,7 +157,7 @@ class Sample(MathObject):
             if steps in run.snapshots:
                 return run.snapshots[steps]
             if run.gen is None or steps < run.step:
-                run.gen = self.fn(np.random.default_rng(self.seed), **self._kw(self.values()))
+                run.gen = self.draw(np.random.default_rng(self.seed))
                 run.step, run.state = 0, None
             while run.step < steps:
                 try:
@@ -302,7 +302,10 @@ def make_sample(s: Callable, /, on=None, size: int = 1_000_000, seed: int = 0, r
 
 
 def component_stats(mask: np.ndarray, connectivity: int = 8) -> tuple[np.ndarray, np.ndarray]:
-    """Per image of a batch (B, H, W): number of components and size of the largest one."""
+    """Per image of a batch (B, H, W): number of components and size of the largest one.
+
+    Union-find on the set pixels only (vectorised hooking + pointer jumping), so thin
+    sets such as curves cost little."""
     B, H, W = mask.shape
     m = np.ascontiguousarray(mask, bool)
     idx = np.flatnonzero(m)
@@ -370,6 +373,8 @@ def _largest(obj, connectivity=4, resolution=96):
             a = np.asarray(d)
             if a.ndim != 2:
                 raise TypeError("mi.largest of a random object needs a lattice (a 2D array of bool) per draw")
+            if batch and batch[0].shape != a.shape:  # the size of the lattice is a parameter
+                flush()
             batch.append(a.astype(bool))
             where.append((m, r))
             if len(batch) * a.size > 2_000_000:

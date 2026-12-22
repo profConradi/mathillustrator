@@ -30,7 +30,7 @@ from . import _geometry as geo
 from ._domain import Cycle, Integers
 from ._fingerprint import CACHE, fingerprint
 from ._layers import Layers, Lines, Points, Texts
-from ._objects import PLANE_SIZE, MathObject, _name, resolve
+from ._objects import PLANE_SIZE, MathObject, _name, call_in_order, resolve
 from ._params import Param
 
 MAX_ELEMENTS = 5000
@@ -104,7 +104,7 @@ class Relation(MathObject):
         while queue:
             g = queue.popleft()
             i = index[_key(g)]
-            out = self.fn(g, **vals)
+            out = self._of((g,), vals)
             for t, h in enumerate(_listed(out)):
                 k = _key(h)
                 if k not in index:
@@ -119,6 +119,10 @@ class Relation(MathObject):
     def _fn_values(self, values: dict | None = None) -> dict:
         v = self.values() if values is None else values
         return {k: x for k, x in v.items() if self._accepts is None or k in self._accepts}
+
+    def _of(self, elements: tuple, values: dict):
+        """The definition at one element, or at a pair."""
+        return call_in_order(self.fn, self.state_names, elements, values, self._order)
 
     # -- the relation ----------------------------------------------------------------
     def edges(self, values: dict | None = None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -142,12 +146,12 @@ class Relation(MathObject):
         if isinstance(el, np.ndarray):
             try:
                 with np.errstate(all="ignore"):
-                    out = self.fn(el, **vals)
+                    out = self._of((el,), vals)
             except Exception:
                 out = None
         per_element = out is None
         if per_element:  # arbitrary elements: one call each; images stay Python objects
-            out = [self.fn(x, **vals) for x in el]
+            out = [self._of((x,), vals) for x in el]
             types = [list(c) for c in zip(*[_listed(o) for o in out])]
         else:
             types = _listed(out) if isinstance(out, (list, tuple)) else [out]
@@ -191,9 +195,9 @@ class Relation(MathObject):
         if self.arity == 2:
             if isinstance(el, np.ndarray):
                 with np.errstate(all="ignore"):
-                    A = np.broadcast_to(np.asarray(self.fn(el[:, None], el[None, :], **vals)), (n, n))
+                    A = np.broadcast_to(np.asarray(self._of((el[:, None], el[None, :]), vals)), (n, n))
             else:
-                A = np.array([[self.fn(p, q, **vals) for q in el] for p in el])
+                A = np.array([[self._of((p, q), vals) for q in el] for p in el])
             A = np.array(A, float)
             np.fill_diagonal(A, 0)
             return A

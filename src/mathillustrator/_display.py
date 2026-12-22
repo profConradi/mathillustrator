@@ -17,10 +17,9 @@ import marimo as mo
 import numpy as np
 
 from ._fingerprint import fingerprint
+from ._theme import _session, current, using
 from ._viewer import Viewer
 
-_SLOTS: dict[tuple, Viewer] = {}
-_RUNS: dict[str, list] = {}
 _LOCK = threading.Lock()
 _RECORD: contextvars.ContextVar[list | None] = contextvars.ContextVar("mi_record", default=None)
 _REPLAY: contextvars.ContextVar[list | None] = contextvars.ContextVar("mi_replay", default=None)
@@ -145,22 +144,29 @@ def viewer_slot(tag: str) -> Viewer:
     return v
 
 
+_VIEWERS = "_mathillustrator_viewers"  # kept on the session, like the theme
+
+
 def _slot(tag: str) -> Viewer:
-    ec = _exec_context()
+    ec, session = _exec_context(), _session()
     cell = getattr(ec, "cell_id", None)
-    if cell is None:
+    if cell is None or session is None:
         return Viewer()
     with _LOCK:
-        run = _RUNS.get(cell)
+        # with `marimo run` every reader has a session in this process, and the cells have the same ids in all
+        if not hasattr(session, _VIEWERS):
+            setattr(session, _VIEWERS, ({}, {}))
+        slots, runs = getattr(session, _VIEWERS)
+        run = runs.get(cell)
         if run is None or run[0] is not ec:  # keep a reference so identity is a reliable run token
             run = [ec, {}]
-            _RUNS[cell] = run
+            runs[cell] = run
         k = run[1].get(tag, 0)
         run[1][tag] = k + 1
         key = (cell, tag, k)
-        v = _SLOTS.get(key)
+        v = slots.get(key)
         if v is None or _closed(v):
-            v = _SLOTS[key] = Viewer()
+            v = slots[key] = Viewer()
             _keep_across_reruns(v)
         return v
 
@@ -350,13 +356,16 @@ def show_animation(anim) -> Any:
             v.send_frame(i, layers)
 
     def export():
+        theme = current()
+
         def work():
             yield 0
             try:
                 from ._video import has_ffmpeg
 
                 fmt = "mp4" if has_ffmpeg() else "gif"  # no ffmpeg (e.g. WebAssembly): an animated GIF
-                data = anim.video(fmt=fmt, progress=lambda i, n: v.send({"kind": "export", "done": i, "n": n}))
+                with using(theme):
+                    data = anim.video(fmt=fmt, progress=lambda i, n: v.send({"kind": "export", "done": i, "n": n}))
                 v.send({"kind": "video", "name": f"animation.{fmt}", "mime": f"video/{fmt}" if fmt != "gif"
                         else "image/gif"}, buffers=[data])
             except Exception as e:
@@ -446,7 +455,6 @@ def _sheet_selected(sheet) -> int:
 def show_sheet(sheet) -> Any:
     from ._fingerprint import CACHE
     from ._layers import Layers
-    from ._theme import current
 
     m = viewer_slot("sheet")
     o = viewer_slot("sheet-object")

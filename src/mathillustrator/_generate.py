@@ -32,11 +32,12 @@ from . import _geometry as geo
 from ._domain import Plane, plane
 from ._fingerprint import CACHE, fingerprint
 from ._layers import Layers, Lines, Points, Raster
-from ._objects import MathObject, _name, _scaled, resolve
+from ._objects import MathObject, _name, _scaled, call_in_order, resolve
 from ._params import Param
 
 MAX_IMAGES = 250_000
 MAX_WORD = 3_000_000
+MAX_LENGTH = 200  # letters of a reduced word
 
 
 def _positional(fn) -> list[str]:
@@ -56,7 +57,7 @@ def call_with(fn: Callable, state: tuple, values: dict):
     """Call fn(*state, **the parameters it declares)."""
     acc = _accepts(fn)
     kw = values if acc is None else {k: v for k, v in values.items() if k in acc}
-    return fn(*state, **kw)
+    return call_in_order(fn, [n for n in _positional(fn) if n not in kw], state, kw)
 
 
 def broadcast_nested(x) -> np.ndarray:
@@ -248,17 +249,9 @@ class Generate(MathObject):
             rng = np.random.default_rng(seed)
             z0 = self._start_points()
             st = self._to_state(np.resize(z0, walkers))
-            prev = np.full(walkers, -1)
             pts, which = [], []
-            group = self.is_group
-            half = k // 2
             for n in range(warmup + record):
-                if group:  # reduced words: never follow a generator by its inverse
-                    r = rng.integers(0, k - 1, walkers)
-                    inv = np.where(prev >= 0, (prev + half) % k, k)
-                    j = np.where(prev < 0, rng.integers(0, k, walkers), r + (r >= inv))
-                else:
-                    j = rng.choice(k, walkers, p=prob) if prob is not None else rng.integers(0, k, walkers)
+                j = rng.choice(k, walkers, p=prob) if prob is not None else rng.integers(0, k, walkers)
                 new = [np.empty_like(s) for s in st]
                 with np.errstate(all="ignore"):
                     for i in range(k):
@@ -267,14 +260,10 @@ class Generate(MathObject):
                             out = ops[i](tuple(s[m] for s in st))
                             for a, b in zip(new, out):
                                 a[m] = b
-                if group:  # renormalise homogeneous coordinates
-                    s = np.maximum(np.abs(new[0]), np.abs(new[1]))
-                    s = np.where(s > 0, s, 1)
-                    new = [new[0] / s, new[1] / s]
-                st, prev = tuple(new), j
+                st = tuple(new)
                 if n >= warmup:
                     pts.append(self._from_state(st))
-                    which.append(j % (half if group else k))
+                    which.append(j)
             z = np.concatenate(pts)
             w = np.concatenate(which)
             ok = np.isfinite(z)
@@ -293,7 +282,7 @@ class Generate(MathObject):
         n, L = 1, 0
         while True:
             nxt = n * (k - 1) if L else k
-            if nxt > budget:
+            if nxt > budget or L >= MAX_LENGTH:  # one generator has two reduced words of each length: no budget ends them
                 break
             n, L = nxt, L + 1
         for d in range(L):
@@ -436,13 +425,16 @@ class Generate(MathObject):
             rows = [row]
             for _ in range(depth):
                 nb = [np.roll(row, s) for s in range(r, -r - 1, -1)]  # l, c, r: left neighbour first
-                row = np.broadcast_to(np.asarray(self.fn(*nb, **vals)), row.shape).astype(np.int64)
+                row = np.broadcast_to(np.asarray(call_in_order(self.fn, self.state_names, tuple(nb), vals)), row.shape).astype(np.int64)
                 rows.append(row)
             return np.stack(rows)
 
         return CACHE.get(fingerprint("cells", self), compute)
 
     # -- protocol ----------------------------------------------------------------------------------
+    def _options(self) -> dict:
+        return {"kind": self.kind, "maps": getattr(self, "_maps", None)}
+
     def __fingerprint__(self):
         return (self.mode, self.kind, self.fn, getattr(self, "_maps", None), self.values(), self.on,
                 sorted(self._swept))
@@ -525,10 +517,17 @@ def _mobius(m: np.ndarray, st: tuple) -> tuple:
 
 
 def _keys(imgs: np.ndarray) -> np.ndarray:
-    """A complex key per image: its rounded centroid (images of a start set rarely share one)."""
-    c = imgs.mean(axis=1)
+    """A key per image: a hash of the set of its points (rounded), whatever their order, since a
+    reflection or a rotation may give the same figure starting from another vertex."""
     q = 1e-7
-    return np.round(c.real / q) + 1j * np.round(c.imag / q)
+
+    def mix(x):  # splitmix64
+        x = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+        x = (x ^ (x >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+        return x ^ (x >> np.uint64(31))
+
+    re, im = ((np.round(c / q) + 0.0).view(np.uint64) for c in (np.ascontiguousarray(imgs.real), np.ascontiguousarray(imgs.imag)))
+    return mix(mix(re + np.uint64(0x9E3779B97F4A7C15)) + im).sum(axis=1, dtype=np.uint64)
 
 
 def _cell_colours(cells: np.ndarray) -> np.ndarray:

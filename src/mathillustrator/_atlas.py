@@ -12,7 +12,7 @@ from . import _colour as col
 from ._domain import Plane
 from ._fingerprint import CACHE, DISK, fingerprint
 from ._layers import Layers, Lines, Raster
-from ._objects import GRAPH_SIZE, PLANE_SIZE, MathObject
+from ._objects import GRAPH_SIZE, PLANE_SIZE, Iterate, Map, MathObject
 from ._params import Param
 
 
@@ -26,12 +26,21 @@ class Axis:
     hi: float
     integer: bool = False
 
+    def values(self, x: np.ndarray) -> np.ndarray:
+        """The parameter values at positions x of the axis: the nearest integers for an integer parameter."""
+        return np.round(x).astype(np.int64) if self.integer else x
+
 
 def _range_of(obj: MathObject, name: str):
     p = obj.params.get(name)
     if isinstance(p, Param):
         return p.range
     raise ValueError(f"give a range for {name!r}: over={{{name!r}: (lo, hi)}} (it is not a mi.param with a range)")
+
+
+def _is_integer(obj: MathObject, name: str) -> bool:
+    p = obj.params.get(name)
+    return isinstance(p, Param) and p.kind == "integer"
 
 
 def parse_over(obj: MathObject, over: Any) -> tuple[list[Axis], str | None]:
@@ -50,15 +59,13 @@ def parse_over(obj: MathObject, over: Any) -> tuple[list[Axis], str | None]:
         name, rng = items[0]
         if isinstance(rng, Plane):
             return [Axis(f"Re {name}", rng.x0, rng.x1), Axis(f"Im {name}", rng.y0, rng.y1)], name
-        p = obj.params.get(name)
-        integer = isinstance(p, Param) and p.kind == "integer"
-        return [Axis(name, float(rng[0]), float(rng[1]), integer)], None
+        return [Axis(name, float(rng[0]), float(rng[1]), _is_integer(obj, name))], None
     if len(items) == 2:
         axes = []
         for name, rng in items:
             if isinstance(rng, Plane):
                 raise TypeError("a complex parameter must be the only axis of an atlas")
-            axes.append(Axis(name, float(rng[0]), float(rng[1])))
+            axes.append(Axis(name, float(rng[0]), float(rng[1]), _is_integer(obj, name)))
         return axes, None
     raise NotImplementedError("atlases over more than two real parameters: use mi.section (phase 3)")
 
@@ -157,14 +164,20 @@ class Atlas:
         key = self._key(ext, n)
         return key in CACHE or key in DISK
 
+    def _swept(self, axis: Axis, x: np.ndarray) -> np.ndarray:
+        """The values to sweep. Definitions that see them all at once get whole numbers as floats
+        (2**(-n) fails on arrays of integers); the others are called with one integer at a time."""
+        from ._region import Region
+
+        v = axis.values(x)
+        return v.astype(float) if axis.integer and isinstance(self.obj, (Map, Iterate, Region)) else v
+
     def evaluate(self, extent, n: tuple[int, ...]) -> np.ndarray:
         """Invariant on a grid of the visible parameter window. 1D: (n,) or (n, S); 2D: (h, w)."""
 
         def compute():
             if self.dim == 1:
-                xs = np.linspace(extent[0], extent[1], n[0])
-                if self.axes[0].integer:
-                    xs = np.round(xs)
+                xs = self._swept(self.axes[0], np.linspace(extent[0], extent[1], n[0]))
                 res = np.asarray(self.invariant(self.obj.sweep(**{self.names[0]: xs})))
                 return res
             w, h = n
@@ -172,7 +185,7 @@ class Atlas:
             if self.complex_name:
                 res = self.invariant(self.obj.sweep(**{self.complex_name: (X + 1j * Y).ravel()}))
             else:
-                res = self.invariant(self.obj.sweep(**{self.names[0]: X.ravel(), self.names[1]: Y.ravel()}))
+                res = self.invariant(self.obj.sweep(**{a.name: self._swept(a, v.ravel()) for a, v in zip(self.axes, (X, Y))}))
             res = np.asarray(res)
             if res.ndim != 1:
                 raise ValueError("a 2D atlas needs a scalar invariant (one number per parameter value)")
@@ -185,7 +198,7 @@ class Atlas:
         if self.dim == 1:
             n = n or (400,)
             ext = (self.axes[0].lo, self.axes[0].hi)
-            return {self.names[0]: np.linspace(*ext, n[0]), "value": self.evaluate(ext, n)}
+            return {self.names[0]: self.axes[0].values(np.linspace(*ext, n[0])), "value": self.evaluate(ext, n)}
         n = n or (128, 128)
         return {"extent": self.home(), "value": self.evaluate(self.home(), n)}
 

@@ -347,7 +347,7 @@ export default {
       st.layers = layers;
       st.marker = spec.marker || null;
       st.error = spec.error || null;
-      if (spec.anim && (!st.anim || st.anim.n !== spec.anim.n)) startAnim(spec.anim);
+      if (spec.anim && (!st.anim || st.anim.n !== spec.anim.n || st.anim.fps !== spec.anim.fps)) startAnim(spec.anim);
       if (!spec.anim && st.anim) stopAnim();
       if (spec.sheet) {
         const fresh = !st.sheet || st.sheet.key !== spec.sheet.key;
@@ -640,6 +640,11 @@ export default {
     resize();
     await onSpec();
     await loadHandles();
-    return () => { clearInterval(st.playTimer); for (const [m, f] of listeners) m.off("change:value", f); };
+    return () => {
+      clearInterval(st.playTimer);
+      const all = window.__miViewers, i = all.indexOf(st);
+      if (i >= 0) all.splice(i, 1);  // a viewer that is gone must not keep its pictures
+      for (const [m, f] of listeners) m.off("change:value", f);
+    };
   },
 };

@@ -17,7 +17,7 @@ import numpy as np
 from . import _colour as col
 from . import _geometry as geo
 from ._layers import Layers, Lines, Points, Raster
-from ._objects import GRAPH_SIZE, PLANE_SIZE, Iterate, MathObject, _name, resolve, split_key
+from ._objects import GRAPH_SIZE, PLANE_SIZE, Iterate, MathObject, _name, call_in_order, resolve, split_key
 from ._params import Param
 
 SHEET_WIDTH = 600
@@ -129,7 +129,7 @@ class ContactSheet:
         return self.thumb
 
     def __fingerprint__(self):
-        return ("sheet", self.obj, [{k: _short(v) for k, v in c.items()} for c in self.cells])
+        return ("sheet", self.obj, self.cells)
 
     def _display_(self):
         from ._display import show_sheet
@@ -399,21 +399,21 @@ class Projection:
 
     def _apply(self, names, comps):
         vals = self.values()
-        args, kw, free = [], {}, list(range(len(comps)))
+        args, variables, kw, free = [], [], {}, list(range(len(comps)))
         for a in self._args:
             if names is not None and a in names:
                 args.append(comps[names.index(a)])
+                variables.append(a)
             elif a in vals:
                 kw[a] = vals[a]
             elif names is None and free:
                 args.append(comps[free.pop(0)])
+                variables.append(a)
             else:
                 what = ", ".join(names) if names else f"{len(comps)} components"
                 raise TypeError(f"{_name(self.f)}: {a!r} is neither a coordinate ({what}) nor a parameter")
-        if names is None:
-            free = [i for i in range(len(comps))]
         with np.errstate(all="ignore"):
-            out = self.f(*args, **kw)
+            out = call_in_order(self.f, variables, tuple(args), kw, self._args)
         if isinstance(out, (tuple, list)):
             out = [np.asarray(c, float) for c in out]
         else:

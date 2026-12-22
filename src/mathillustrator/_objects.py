@@ -40,6 +40,25 @@ def _name(fn) -> str:
     return getattr(fn, "__name__", repr(fn))
 
 
+def argument_names(fn: Callable) -> list[str]:
+    """Names of the arguments that can be given by position, in order."""
+    return [p.name for p in _signature(fn).parameters.values() if p.kind in (p.POSITIONAL_ONLY, p.POSITIONAL_OR_KEYWORD)]
+
+
+def call_in_order(fn: Callable, names, state: tuple, kw: dict, order: list[str] | None = None):
+    """``fn(*state, **kw)``, also when a parameter is written before a variable (``lambda c, z: ...``).
+
+    ``names`` are the variables that ``state`` gives, in the order of the signature."""
+    if kw and names and len(names) == len(state):
+        order = argument_names(fn) if order is None else order
+        head = order[: order.index(names[-1]) + 1]
+        if len(head) > len(names):
+            by_name = dict(zip(names, state))
+            return fn(*(by_name[n] if n in by_name else kw[n] for n in head),
+                      **{k: v for k, v in kw.items() if k not in head})
+    return fn(*state, **kw)
+
+
 _ENTRY = re.compile(r"\s*(\w+)\s*\[([\d,\s]+)\]\s*")
 
 
@@ -76,6 +95,7 @@ class MathObject:
         sig = _signature(fn)
         accepts_kw = any(p.kind is p.VAR_KEYWORD for p in sig.parameters.values())
         self._accepts = None if accepts_kw else frozenset(sig.parameters)
+        self._order = argument_names(fn)
         unknown = [k for k in self.params if k not in sig.parameters and not accepts_kw and k not in extra]
         if unknown:
             raise TypeError(f"{_name(fn)}() has no argument {', '.join(unknown)}")
@@ -164,7 +184,7 @@ class MathObject:
         kw = dict(values) if self._accepts is None else {k: v for k, v in values.items() if k in self._accepts}
         if self.uses_index:
             kw[self.index_name] = index
-        out = self.fn(*state, **kw)
+        out = call_in_order(self.fn, self.state_names, state, kw, self._order)
         shape = np.shape(state[0])
         if isinstance(out, (tuple, list)):
             return tuple(np.broadcast_to(np.asarray(o), shape) for o in out)
@@ -226,8 +246,7 @@ class Map(MathObject):
 
     def __call__(self, *args):
         """Evaluate with the current parameter values."""
-        out = self.fn(*args, **self.values())
-        return out
+        return call_in_order(self.fn, self.state_names, args, self.values(), self._order)
 
     def _grid_state(self, extent, w, h) -> tuple:
         X, Y = Plane(*extent).grid(w, h)
@@ -479,7 +498,7 @@ class Iterate(MathObject):
             raise NotImplementedError("a start function that depends on a swept parameter")
         args = (X + 1j * Y,) if len(self._start_coords) == 1 else (X, Y)
         with np.errstate(all="ignore"):
-            out = self.start(*args, **{k: vals[k] for k in self._start_args})
+            out = call_in_order(self.start, self._start_coords, args, {k: vals[k] for k in self._start_args})
         leaves: list[np.ndarray] = []
 
         def walk(v) -> tuple:
@@ -981,12 +1000,24 @@ def _integer_cycles(obj: Iterate, seeds: np.ndarray, steps: int, R: float) -> di
     orb = np.empty((steps + 1, N), np.int64)
     x = seeds.astype(np.int64)
     orb[0] = x
+    in_floats = True
+
+    def _overflows(x, n):
+        """Where a step leaves the 64-bit integers (they wrap around: 2^64 becomes 0): the same step in floats."""
+        nonlocal in_floats
+        if in_floats:
+            try:
+                return np.abs(np.asarray(obj._call((x.astype(float),), vals, n)[0], float)) >= 2.0**63
+            except Exception:  # a definition for integers only (bits, indices)
+                in_floats = False
+        return np.zeros(N, bool)
+
     escape = np.full(N, np.nan)
     gone = np.zeros(N, bool)
     with np.errstate(all="ignore"):
         for n in range(steps):
             new = obj.advance((x,), vals, n)[0]
-            out = ~gone & ~(np.abs(new.astype(float)) <= R)
+            out = ~gone & (~(np.abs(new.astype(float)) <= R) | _overflows(x, n))
             escape[out] = n + 1
             gone |= out
             x = np.where(gone, x, new)

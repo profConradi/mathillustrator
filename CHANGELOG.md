@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+**Pictures that could be wrong**
+
+- A picture is now drawn again when a list, a tuple, a dictionary or another object of the notebook used by its definition changes. Before, only numbers, arrays and plain functions were followed, so editing a global `roots = [...]` could leave the old picture, also in atlases saved on disk. The same holds for functions compiled with numba, methods, `functools.partial` and long chains of helpers.
+- Contact sheets over matrices or over very close numbers, and atlases of function systems given as a list of functions, no longer take each other's pictures.
+- `mi.iterate` on `mi.integers`: a value beyond the 64-bit integers is an escape. Before it wrapped around, and `n**2` seemed to take 2 to the cycle 0.
+- `mi.generate` with `depth=`: two images with the same centre are both kept (a square and the same square rotated by 45°).
+
+**`marimo run`:** each reader has their own pictures. Before, a second reader of the same notebook saw none.
+
+**Other fixes**
+
+- `mi.generate` with a single Möbius generator no longer runs forever.
+- A parameter may be written before the variables: `lambda c, z: z**2 + c`, and `mi.section` may fix the first coordinate.
+- An atlas over two integer parameters gives them integer values, and `atlas.data()` lists the values used. `mi.largest` accepts lattices whose size is a parameter.
+- The "video" button exports with the colours of `mi.theme`.
+- Changing only `fps` updates an animation; `mi.period(transient=0)` has no transient.
+
 ## 0.1.1 — 2026-12-20
 
 **`mi.overlay`:** a region is now transparent outside the set and translucent inside, so `mi.overlay(f, region)` shows the region on the map of `f`, and two regions show their intersection. The order of the arguments no longer hides a region behind a map. A region on its own looks as before.

@@ -6,6 +6,8 @@ the function that draws it, so definitions stay free of graphics.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import warnings
 from dataclasses import dataclass, replace
 
@@ -238,7 +240,22 @@ def _session():
         return None
 
 
+_USING: contextvars.ContextVar[Theme | None] = contextvars.ContextVar("mi_theme", default=None)
+
+
+@contextlib.contextmanager
+def using(theme: Theme):
+    """Draw with this theme, for work in a plain thread: it has no marimo session to ask."""
+    token = _USING.set(theme)
+    try:
+        yield
+    finally:
+        _USING.reset(token)
+
+
 def current() -> Theme:
+    if (t := _USING.get()) is not None:
+        return t
     s = _session()
     return _outside if s is None else getattr(s, _SLOT, _outside)
 

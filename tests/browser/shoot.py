@@ -38,11 +38,22 @@ def serve(nb: Path):
     raise TimeoutError(nb)
 
 
+# Viewers register when they finish loading, in any order: the checks read them in the order of the page.
+IN_PAGE_ORDER = """(() => {
+  const all = [], at = (s) => (s.el ? s.el.getBoundingClientRect() : { top: Infinity, left: 0 });
+  Object.defineProperty(window, "__miViewers", { get: () => all.sort((a, b) => {
+    const p = at(a), q = at(b);
+    return Math.abs(p.top - q.top) > 5 ? p.top - q.top : p.left - q.left;
+  }) });
+})()"""
+
+
 def open_page(pw, url, errors):
     b = pw.chromium.launch(channel="chrome", headless=True)
     page = b.new_page(viewport={"width": 1500, "height": 1100}, device_scale_factor=1)
     page.on("console", lambda m: m.type in ("error", "warning") and errors.append(m.text[:300]))
     page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"[:300]))
+    page.add_init_script(IN_PAGE_ORDER)
     page.goto(url)
     return b, page
 

@@ -25,7 +25,7 @@ async def _():
     if sys.platform == "emscripten":
         import micropip
 
-        await micropip.install(str(mo.notebook_location() / "public" / "mathillustrator-0.1.1-py3-none-any.whl"))
+        await micropip.install(str(mo.notebook_location() / "public" / "mathillustrator-0.1.2-py3-none-any.whl"))
     import mathillustrator as mi
 
     mi.theme("dark")  # the colours of this whole page: change it in the editable version

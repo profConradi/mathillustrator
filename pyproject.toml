@@ -1,6 +1,6 @@
 [project]
 name = "mathillustrator"
-version = "0.1.1"
+version = "0.1.2"
 description = "Explore new mathematics in marimo by writing only the definition of an object."
 readme = "README.md"
 license = "Apache-2.0"

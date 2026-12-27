@@ -13,6 +13,14 @@
 
 **Vector fields:** the streamlines are evenly spaced. A line stops where it would come too close to another one, so fields are no longer drawn as a dense tangle, and the orbits of a flow stand out on them.
 
+**`mi.period` near the border of a window.** There the orbit converges slowly and turns round the cycle, so the period came out as NaN or as a multiple of the true one: in the Mandelbrot set the bulbs looked detached from the cardioid, with a fringe of false periods along its border. Now each candidate period, and its divisors, is checked with Newton's method on Tᵖ(x) = x, and accepted only if the cycle found is attracting. On z² + c from 0 it agrees with that test everywhere it was compared, apart from a few points right on the border.
+
+**Sequences:** `mi.map(lambda n: a[n], on=mi.integers(1, N))` draws the points (n, a(n)). Before, a map on the integers was taken for a map of the complex plane. `describe()` reports the range and where the smallest and the largest values are.
+
+**Maps of the integers:** the graph under a cobweb is taken at the integers, as points. It was sampled at real numbers, where `n % 2` is never 0, so for the Collatz map only the branch 3n + 1 appeared.
+
+**Orbits:** `seeds=[0]` with a complex map (z² + c with c complex) draws the orbit in the plane, not as a real cobweb that failed. An orbit that ends on a cycle of a few points is drawn with its path and larger points, so a cycle of 3 shows as a triangle.
+
 **Course:** lesson 9, *Formulas*: tangents, equations, energies and the evolute of an ellipse, written with SymPy.
 
 ## 0.1.2 — 2026-12-22

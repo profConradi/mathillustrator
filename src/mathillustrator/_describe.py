@@ -312,6 +312,20 @@ def _map(m) -> dict:
              "scalar": "real-valued function", "vector": "vector field",
              "space": "curve or surface in space (3D scene, drag to rotate)"}[out_kind]
     out = {"output": out_kind, "drawn as": drawn}
+    if m.input == "integer":
+        n = m.on.grid()
+        vals = m.evaluate((n,))
+        if out_kind == "scalar":
+            y = np.real(vals[0]).astype(float)
+            ok = np.isfinite(y)
+            out["drawn as"] = "a sequence: the points (n, f(n))"
+            out["summary"] = {"range": _range(y), "zeros": int(np.sum(y[ok] == 0)), "non-finite": _frac(~ok)}
+            if ok.any():
+                out["summary"]["smallest"] = {"n": int(n[ok][np.argmin(y[ok])]), "value": _n(np.min(y[ok]))}
+                out["summary"]["largest"] = {"n": int(n[ok][np.argmax(y[ok])]), "value": _n(np.max(y[ok]))}
+        else:
+            out["drawn as"] = "a sequence of points of the plane"
+        return out
     if m.input == "real":
         t = m.on.grid(2001)
         vals = m.evaluate((t,))

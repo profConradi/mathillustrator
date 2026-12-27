@@ -238,11 +238,15 @@ class Map(MathObject):
                             f"found {self.state_names}")
         if isinstance(self.on, Interval) and k != 1:
             raise TypeError("a map on an interval takes one variable")
+        if isinstance(self.on, Integers) and k != 1:
+            raise TypeError("a sequence on the integers takes one variable, n")
 
     @property
     def input(self) -> str:
         if isinstance(self.on, Interval):
             return "real"
+        if isinstance(self.on, Integers):
+            return "integer"  # a sequence: f(n) for the integers n of the domain
         return "complex" if len(self.state_names) == 1 else "xy"
 
     def __call__(self, *args):
@@ -265,6 +269,8 @@ class Map(MathObject):
             if self.input == "real":
                 t = np.linspace(*self.on.extent, 3)
                 s = (t,)
+            elif self.input == "integer":
+                s = (np.array([self.on.lo, (self.on.lo + self.on.hi) // 2, self.on.hi], np.int64),)
             elif self.input == "complex":
                 s = (np.array([0.3 + 0.2j, -0.7 + 0.5j, 1.1 - 0.4j]),)
             else:
@@ -284,6 +290,9 @@ class Map(MathObject):
         return u, v
 
     def data(self, size=(256, 256)) -> dict:
+        if self.input == "integer":
+            n = self.on.grid()
+            return {"n": n, "value": self.evaluate((n,))}
         if self.input == "real":
             t = self.on.grid(size[0])
             return {"t": t, "value": self.evaluate((t,))}
@@ -343,6 +352,8 @@ class Map(MathObject):
             return self._render_space()
         if self.input == "real":
             return self._render_curve(extent, size)
+        if self.input == "integer":
+            return self._render_sequence(extent)
         extent = tuple(extent or self.on.extent)
         out = self.output()
         if out == "vector":
@@ -382,6 +393,31 @@ class Map(MathObject):
         ext = tuple(extent) if extent else geo.bbox(xy, equal=True)
         return Layers(ext, [Lines(xy, color=col.hexa(col.ink("#2a4d8f")), width=1.6)], xlabel="x", ylabel="y")
 
+    def _render_sequence(self, extent) -> Layers:
+        """A sequence: the points (n, f(n)), or the points f(n) of the plane for complex or vector values."""
+        lo, hi = self.on.lo, self.on.hi
+        if extent and self.output() == "scalar":  # only the integers in view
+            lo, hi = max(lo, int(np.ceil(extent[0]))), min(hi, int(np.floor(extent[1])))
+        n = np.arange(lo, max(lo, hi) + 1, dtype=np.int64)
+        size = 2.4 if len(n) <= 500 else 1.6 if len(n) <= 20000 else 1.1
+        if self.output() != "scalar":
+            xy = self._curve()
+            ext = tuple(extent) if extent else geo.bbox(xy, equal=True)
+            return Layers(ext, [Points(xy, color=col.hexa(col.ink("#2a4d8f")), size=size)], xlabel="x", ylabel="y")
+        y = np.asarray(self.evaluate((n,))[0], float)
+        y = np.where(np.isfinite(y), y, np.nan)
+        if extent:
+            ext = tuple(extent)
+        else:
+            a, b = col.robust_range(y, 0, 100)
+            pad = 0.06 * (b - a)
+            ext = (float(lo) - 0.01 * (hi - lo + 1), float(hi) + 0.01 * (hi - lo + 1), a - pad, b + pad)
+        fname = _name(self.fn)
+        anonymous = fname == "<lambda>" or type(self.fn).__name__ == "SymbolicFunction"
+        v = self.state_names[0]
+        return Layers(ext, [Points(np.stack([n.astype(float), y], -1), color=col.hexa(col.ink("#2a4d8f")), size=size)], aspect="auto",
+                      xlabel=v, ylabel=f"f({v})" if anonymous else fname)
+
     def _curve(self) -> np.ndarray:
         def compute():
             t = self.on.grid(3000)
@@ -416,7 +452,7 @@ def make_map(f: Callable, /, on=None, **params) -> Map:
     alphabetical order; ``sp.Lambda((y, x), ...)`` gives another order. A tuple is a vector or a point
     in space. Needs ``mathillustrator[sympy]``.
     """
-    f, params = adapt(f, params, constant="x" if isinstance(on, Interval) else "z")  # a constant: its variable
+    f, params = adapt(f, params, constant="x" if isinstance(on, Interval) else "n" if isinstance(on, Integers) else "z")
     try:
         return Map(f, on=on, **params)
     except TypeError as e:
@@ -591,7 +627,18 @@ class Iterate(MathObject):
             return False
         if isinstance(self.on, Plane):
             return True
-        return self.seeds is not None and np.iscomplexobj(np.asarray(self.seeds_value()))
+        if self.seeds is None:
+            return False
+        seeds = np.asarray(self.seeds_value())
+        if np.iscomplexobj(seeds):
+            return True
+        # real seeds, but the map may leave the real line: z**2 + c with c complex and seeds=[0]
+        try:
+            with np.errstate(all="ignore"):
+                out = self._call((np.atleast_1d(seeds.astype(float)).ravel()[:3],), self.probe_values(), 0)
+            return bool(np.iscomplexobj(out[0]))
+        except Exception:
+            return False
 
     @property
     def integer_state(self) -> bool:
@@ -787,8 +834,14 @@ class Iterate(MathObject):
             K = xy.shape[1]
             colours = np.repeat(col.categorical(np.arange(K))[None], xy.shape[0], 0).reshape(-1, 3)
             rgba = np.concatenate([colours, np.full((len(colours), 1), 255, np.uint8)], 1)
-            return Layers(tuple(extent), [Points(xy.reshape(-1, 2), colors=rgba, size=1.6)],
-                          xlabel=names[0], ylabel=names[1])
+            layers, size = [], 1.6
+            if K <= 8 and _settles(xy):  # an orbit that ends on a few points: show the way there, and the points
+                cat = col.categorical(np.arange(K))
+                path = np.concatenate([cat, np.full((K, 1), 110, np.uint8)], 1)
+                layers.append(Lines.join([xy[:, k] for k in range(K)], colors=path, width=1.0))
+                size = 5.0
+            layers.append(Points(xy.reshape(-1, 2), colors=rgba, size=size))
+            return Layers(tuple(extent), layers, xlabel=names[0], ylabel=names[1])
         if kind == "cycles":
             return self._render_cycles(extent)
         if kind == "cobweb":
@@ -828,11 +881,18 @@ class Iterate(MathObject):
             pad = 0.1 * (b - a)
             dom = Interval(a - pad, b + pad)
         lo, hi = (extent[0], extent[1]) if extent else dom.extent
-        x = np.linspace(lo, hi, 800)
-        with np.errstate(all="ignore"):
-            y = np.asarray(self._call((x,), vals, 0)[0], float)
-        layers = [Lines(np.array([[lo, lo], [hi, hi]]), color="#999999", width=1.0),
-                  Lines(np.stack([x, y], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.8)]
+        layers = [Lines(np.array([[lo, lo], [hi, hi]]), color="#999999", width=1.0)]
+        if self.integer_state:  # a map of the integers is defined only there: its graph is a set of points
+            step = max(1, int((hi - lo) // 3000)) | 1  # odd, so that both parities are sampled
+            x = np.arange(np.ceil(lo), np.floor(hi) + 1, step).astype(np.int64)
+            with np.errstate(all="ignore"):
+                y = np.asarray(self._call((x,), vals, 0)[0], float)
+            layers.append(Points(np.stack([x.astype(float), y], -1), size=2.0))
+        else:
+            x = np.linspace(lo, hi, 800)
+            with np.errstate(all="ignore"):
+                y = np.asarray(self._call((x,), vals, 0)[0], float)
+            layers.append(Lines(np.stack([x, y], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.8))
         for k in range(orb.shape[1]):
             o = orb[:, k]
             # standard cobweb: (x0, x0) -> (x0, x1) -> (x1, x1) -> (x1, x2) ...
@@ -870,6 +930,18 @@ def _as_integers(out: tuple, fn) -> tuple:
             o = np.where(ok, r, 0).astype(np.int64)
         res.append(o)
     return tuple(res)
+
+
+def _settles(xy: np.ndarray, most: int = 64) -> bool:
+    """Every orbit visits at most ``most`` distinct points in its second half (a cycle, not chaos)."""
+    tail = xy[xy.shape[0] // 2:]
+    if not np.isfinite(tail).all():
+        return False
+    span = max(float(np.ptp(tail[..., 0])), float(np.ptp(tail[..., 1])), 1e-12)
+    for k in range(xy.shape[1]):
+        if len(np.unique(np.round(tail[:, k] / span, 6), axis=0)) > most:
+            return False
+    return True
 
 
 def _xy(orb: np.ndarray, complex_state: bool) -> np.ndarray:

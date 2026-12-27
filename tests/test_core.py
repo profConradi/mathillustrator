@@ -191,3 +191,68 @@ def test_fingerprint_stable_for_same_source_lambdas():
     f3 = lambda z, c: z**3 + c  # noqa: E731
     assert fingerprint(f1) == fingerprint(f2) != fingerprint(f3)
     assert fingerprint(mi.plane(-1, 1)) == fingerprint(mi.plane(-1, 1))
+
+
+def test_real_seed_of_a_complex_map_gives_complex_orbits():
+    """seeds=[0] with c complex: the orbit leaves the real line, so it is drawn in the plane, not as a cobweb."""
+    J = mi.iterate(lambda z, c: z**2 + c, c=-0.12 + 0.75j, seeds=[0])
+    assert J.complex_state and J.render_kind() == "orbits"
+    assert J.render(size=(60, 60)).layers
+    assert mi.period(seeds=[0])(J)[0] == 3
+    assert mi.iterate(lambda x, r: r * x * (1 - x), r=3.5, seeds=[0.2]).render_kind() == "cobweb"
+
+
+def test_an_orbit_on_a_cycle_shows_its_path():
+    J = mi.iterate(lambda z, c: z**2 + c, c=-0.12 + 0.75j, seeds=[0])
+    assert [type(layer).__name__ for layer in J.render(size=(60, 60)).layers] == ["Lines", "Points"]
+    henon = mi.iterate(lambda x, y: (1 - 1.4 * x**2 + y, 0.3 * x), seeds=[0j], steps=3000)
+    assert [type(layer).__name__ for layer in henon.render(size=(60, 60)).layers] == ["Points"]
+
+
+def test_period_near_the_border_of_a_window():
+    """Close to the border the orbit converges slowly and turns round the cycle: the period is still the true one,
+    not NaN and not a multiple (checked against Newton on f^p(z) = z with |multiplier| < 1)."""
+    w = lambda t, r: (lambda u: u / 2 - u * u / 4)(r * np.exp(2j * np.pi * t))  # inside the cardioid, near its border
+    c = np.array([-0.749, -0.751, w(0.4, 0.995), w(0.38, 0.996), w(0.1, 0.999), -1.76])
+    J = mi.iterate(lambda z, c: z**2 + c, c=0j, seeds=[0])
+    np.testing.assert_array_equal(mi.period(seeds=[0])(J.sweep(c=c)), [1, 2, 1, 1, 1, 3])
+    outside = mi.period(seeds=[0])(J.sweep(c=np.array([0.3, -2.1, 1j])))  # escapes, or reaches no attracting cycle
+    assert np.isnan(outside).all()
+
+
+def test_the_graph_of_a_map_of_the_integers_is_taken_at_integers():
+    """n % 2 is never 0 at a non-integer: sampling the reals would draw only the branch 3n + 1."""
+    O = mi.iterate(lambda n: np.where(n % 2, 3 * n + 1, n // 2), seeds=[27], on=mi.integers(1, 10**6))
+    graph = O.render(size=(200, 200)).layers[1]
+    x, y = graph.xy[:, 0], graph.xy[:, 1]
+    assert type(graph).__name__ == "Points" and np.all(x == np.round(x))
+    assert np.all(y == np.where(x % 2, 3 * x + 1, x // 2))
+    assert (x % 2 == 0).any() and (x % 2 == 1).any()
+
+
+def test_a_map_on_the_integers_is_a_sequence():
+    """mi.map on mi.integers: f is called at integers only, and drawn as the points (n, f(n))."""
+    C, Q = [0, 1, 1], [0, 1, 1]
+    for n in range(3, 1001):
+        C.append(C[C[n - 1]] + C[n - C[n - 1]])
+        Q.append(Q[n - Q[n - 1]] + Q[n - Q[n - 2]])
+    heart = np.array(C) - np.array(Q)  # OEIS A284019
+    f = mi.map(lambda n: heart[n], on=mi.integers(1, 1000))
+    pts = f.render(size=(200, 100)).layers[0]
+    assert type(pts).__name__ == "Points" and len(pts.xy) == 1000
+    np.testing.assert_array_equal(pts.xy[:31, 1], [0, 0, 0, -1, 0, 0, -1, -1, -1, 0, 1, -1, 0, 0, -2, -1, -1, -1, 0, 0, 0,
+                                                   1, 2, -2, 1, 1, -1, 0, 0, 0, -4])
+    assert pts.xy[-1, 1] == 8  # a(1000) = 8
+    assert len(f.render(extent=(10, 20, -5, 5)).layers[0].xy) == 11  # zoomed: only the integers in view
+    assert "sequence" in f.describe()
+    with pytest.raises(TypeError, match="one variable"):
+        mi.map(lambda x, y: x + y, on=mi.integers(1, 10))
+
+
+def test_a_sequence_takes_the_colour_of_lines_from_the_theme():
+    f = mi.map(lambda n: n % 7, on=mi.integers(1, 50))
+    try:
+        mi.theme(line="#c0392b")
+        assert f.render().layers[0].color.lower().startswith("#c0392b")
+    finally:
+        mi.theme()

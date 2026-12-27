@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.3 — 2026-12-27
 
 **Definitions as formulas.** `mi.map`, `mi.region`, `mi.iterate` (also `start=`) and `mi.relation` accept a SymPy expression in place of a function: `mi.iterate(z**2 + c, on=mi.plane(-2, 2))`.
 

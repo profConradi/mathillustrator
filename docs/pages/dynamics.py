@@ -71,6 +71,25 @@ def _(mi, np):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    With a formula, SymPy computes the derivative: Newton's method for $f$ is $z - f/f'$, written as
+    `z - f / f.diff(z)`. Here $f = (z^2 - 1)(z - w)$, and the root $w$ is a point you can drag.
+    """)
+
+
+@app.cell
+def _(mi):
+    import sympy as sp
+
+    w = mi.param(0.3 + 0.6j)
+    z = sp.Symbol("z")
+    f = (z**2 - 1) * (z - w)
+    mi.iterate(z - f / f.diff(z), on=mi.plane(-2, 2))
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ### When the state is not the point: `start=`
 
     `start=` gives the initial state at each point of the plane, so the plane can be a slice of a larger

@@ -58,3 +58,10 @@ Things that came close and should be watched:
 - **Regions in `mi.overlay`** were opaque, also outside the set, and hid what was beneath. Fixed generically, without a new option: pictures drawn on white paper (regions, generated points coloured by generator) lose the white in an overlay and look the same on a white background. Opaque pictures (maps, fates) always go to the bottom; of two of them only the last one is visible.
 
 - **The Calkin–Wilf tree** (Simone's request) was one call to `mi.relation`, but the nodes did not say which fraction they were. `mi.relation` now writes the elements of small graphs on the nodes; `labels=` (approved by Simone) turns this off or on. Still missing: a top-down layout for trees.
+
+- **Definitions as SymPy formulas** (Simone's request) needed no mode to change: one adapter turns a formula into a function whose argument names are the variables and the controls, so every constructor reads it as it reads a lambda. Things that came close and should be watched:
+  - **The name of a control** is its label, or else the name of its variable, found by looking at the caller's frames. It is a heuristic; when it fails the symbol gets a neutral name (`p123`) and the picture still works.
+  - **The reserved names `n` and `t`** stay the step index and the time; in a formula they are put after the other variables, so `(x + n, y)` has state (x, y).
+  - **A constant has no free symbol.** In `mi.map` it gets the variable of the domain (`x` on an interval, `z` on a plane), so that a formula like the horizontal line `f.subs(x, p)` draws instead of failing.
+  - **Special functions without SciPy** are computed with mpmath, point by point: right but slow, with a warning.
+  - Out of scope: `mi.generate` and `mi.sample`, whose definitions are rules, matrices and random processes; `seeds=` (a list of points, not a formula); a matrix state in the definition itself (`start=` accepts a matrix formula, the map stays a lambda).

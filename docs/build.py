@@ -61,6 +61,7 @@ COURSE = [
     ("06_chance", "Chance", "Histograms, random points, processes, random lattices."),
     ("07_relations", "Relations", "Conditions on two elements, functions on a clock, everything that can be reached."),
     ("08_operators", "Operators", "Overlays, tables of pictures, films, measures of your own."),
+    ("09_formulas", "Formulas", "Definitions written as SymPy formulas: tangents, equations, energies, curvature."),
 ]
 STATIC = [("course", "Course"), ("reference", "Reference"), ("gallery", "Gallery")]
 
@@ -201,7 +202,7 @@ def build_index() -> None:
     png(hero, img / "hero.png", height=300)
     cards = "\n".join(f'<a class="card" href="{n}.html"><b>{html.escape(t)}</b><span>{html.escape(d)}</span></a>'
                       for n, t, d in NAV)
-    cards += ('\n<a class="card" href="course.html"><b>Course</b><span>Eight lessons with exercises, checked as '
+    cards += ('\n<a class="card" href="course.html"><b>Course</b><span>Nine lessons with exercises, checked as '
               'you write.</span></a>\n<a class="card" href="reference.html"><b>Reference</b><span>Every function and object, '
               'from the docstrings.</span></a>\n<a class="card" href="gallery.html"><b>Gallery</b><span>The 30 '
               'problems of the test battery, each in at most five lines.</span></a>')

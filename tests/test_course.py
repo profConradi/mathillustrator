@@ -182,6 +182,22 @@ NEARLY = {
          "w=mi.param(0.3, (0, 1)), k=mi.param(0.9, (0, 1)), on=mi.interval(0, 1)), "
          "lambda o: 2 * o.values()['w'], over='w')", "should be w"),
     ],
+    "09_formulas": [
+        ("tangent", "mi.overlay(mi.map(lambda x: x**3 - 3 * x, on=mi.interval(-3, 3)), "
+         "mi.map(lambda x: x, on=mi.interval(-3, 3)))", "SymPy formulas"),
+        ("tangent", "mi.overlay(mi.map(x**3 - 3*x, on=mi.interval(-3, 3)), "
+         "mi.map((q := mi.param(0.5, (-1, 1), label='p'))**3 - 3*q + (3*q**2 - 3)*(x - q), on=mi.interval(-3, 3)))",
+         "Now make p a control"),
+        ("tangent", "mi.overlay(mi.map(x**3 - 3*x, on=mi.interval(-3, 3)), "
+         "mi.map((q := mi.param(0.5, (-2, 2), label='p'))**3 - 3*q, on=mi.interval(-3, 3)))", "tangent is not right"),
+        ("powers", "mi.region(x**y < y**x, on=mi.plane(0.5, 6))", "This is a set"),
+        ("powers", "mi.region(sp.Eq(x**y, y**x), on=mi.plane(0, 6))", "domain"),
+        ("motion", "mi.map((y, -x**2), on=mi.plane(-2, 2))", "needs the control a"),
+        ("motion", "mi.map(y**2 / 2 + x**3 / 3, on=mi.plane(-2, 2))", "pair"),
+        ("evolute", "mi.overlay(mi.map((sp.cos(t), (q := mi.param(0.6, (0.2, 1), label='b')) * sp.sin(t)), "
+         "on=mi.interval(0, 2 * np.pi)), mi.map((sp.cos(t), q * sp.sin(t)), on=mi.interval(0, 2 * np.pi)))",
+         "evolute is not right"),
+    ],
 }
 
 

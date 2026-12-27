@@ -365,12 +365,19 @@ def make_relation(r, /, on=None, start=None, labels=None, **params) -> Relation:
     ``mi.relation(lambda k, m: m * k, on=mi.cycle(200), m=m)`` -- times tables on a circle;
     ``mi.relation(lambda p, q, r: abs(p - q) < r, on=points, r=r)`` -- a geometric graph;
     ``mi.relation(lambda g: [g * a, g * b], start=e)`` -- the Cayley graph of <a, b>.
+    With SymPy: ``mi.relation(sp.Mod(m*k, 200), on=mi.cycle(200))``, ``abs(p - q) < r`` for a predicate.
 
     ``labels``: the elements written on the nodes. By default they appear when there are at most
     63 short ones and the set has no positions of its own; ``labels=False`` removes them,
     ``labels=True`` always writes them.
     """
-    return Relation(r, on=on, start=start, labels=labels, **params)
+    from ._symbolic import adapt, explain
+
+    r, params = adapt(r, params)
+    try:
+        return Relation(r, on=on, start=start, labels=labels, **params)
+    except TypeError as e:
+        raise explain(r, e) from None
 
 
 # =====================================================================================

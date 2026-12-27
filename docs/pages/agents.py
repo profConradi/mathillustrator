@@ -41,7 +41,7 @@ def _(mo):
 
     It contains:
 
-    - the **definition** as written (the text of the lambda, or the source of the function), the variables
+    - the **definition** as written (the text of the lambda, the source of the function, or the formula), the variables
       and the domain;
     - the **parameters**, with their current values and controls (kind, range);
     - what is **drawn** (domain colouring, fate of the plane, cobweb, chords, ...);

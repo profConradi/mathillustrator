@@ -24,6 +24,7 @@ from ._domain import Integers, Interval, Plane, plane
 from ._fingerprint import CACHE, fingerprint
 from ._layers import Layers, Lines, Points, Raster, scene
 from ._params import Param
+from ._symbolic import adapt, definition, explain, is_symbolic
 
 PLANE_SIZE = (440, 440)
 GRAPH_SIZE = (520, 300)
@@ -373,7 +374,8 @@ class Map(MathObject):
                 pad = 0.08 * (b - a)
                 ext = (lo, hi, a - pad, b + pad)
             fname = _name(self.fn)
-            ylabel = f"f({self.state_names[0]})" if fname == "<lambda>" else fname
+            anonymous = fname == "<lambda>" or type(self.fn).__name__ == "SymbolicFunction"  # a formula is in the caption
+            ylabel = f"f({self.state_names[0]})" if anonymous else fname
             return Layers(ext, [Lines(np.stack([t, y], -1), color=col.hexa(col.ink("#2a4d8f")), width=1.6)], aspect="auto",
                           xlabel=self.state_names[0], ylabel=ylabel)
         xy = self._curve()
@@ -407,8 +409,18 @@ def space_layers(families: list[np.ndarray]) -> Layers:
 
 
 def make_map(f: Callable, /, on=None, **params) -> Map:
-    """Explicit mode: ``mi.map(lambda z, c: (z**3 - 1) / (z**2 + c), c=c, on=mi.plane(-2, 2))``."""
-    return Map(f, on=on, **params)
+    """Explicit mode: ``mi.map(lambda z, c: (z**3 - 1) / (z**2 + c), c=c, on=mi.plane(-2, 2))``.
+
+    The definition may also be a SymPy formula, with the controls written in it:
+    ``mi.map((z**3 - 1) / (z**2 + c), on=mi.plane(-2, 2))``. The other symbols are the variables, in
+    alphabetical order; ``sp.Lambda((y, x), ...)`` gives another order. A tuple is a vector or a point
+    in space. Needs ``mathillustrator[sympy]``.
+    """
+    f, params = adapt(f, params, constant="x" if isinstance(on, Interval) else "z")  # a constant: its variable
+    try:
+        return Map(f, on=on, **params)
+    except TypeError as e:
+        raise explain(f, e) from None
 
 
 # =================================================================================
@@ -882,8 +894,19 @@ def make_iterate(T, /, on=None, seeds=None, steps=None, flow=None, dt=0.01, star
     receives it as a matrix (``lambda X, A: (X + A @ np.linalg.inv(X)) / 2``). Points where the map
     is undefined (a singular matrix) stop; with ``start=``, points that neither escape nor converge
     are shaded by the size of their state (dark: small).
+
+    ``T`` may also be a SymPy formula: ``mi.iterate(z**2 + c, on=mi.plane(-2, 2))``, a tuple for a state
+    of several variables (``(1 - a*x**2 + y, 3*x/10)``), and ``z - f / f.diff(z)`` for Newton's method.
+    ``start=`` may be a SymPy matrix of the coordinates (``sp.Matrix([[s, t], [t, 1]])``).
     """
-    return Iterate(T, on=on, seeds=seeds, steps=steps, flow=flow, dt=dt, start=start, **params)
+    T, params = adapt(T, params, index="t" if flow else "n")
+    if is_symbolic(start):  # start=sp.Matrix([[s, t], [t, 1]]): the state at each point (s, t) of the plane
+        start, controls = definition(start, matrix=True)
+        params = {**controls, **params}
+    try:
+        return Iterate(T, on=on, seeds=seeds, steps=steps, flow=flow, dt=dt, start=start, **params)
+    except TypeError as e:
+        raise explain(T, e) from None
 
 
 # =================================================================================

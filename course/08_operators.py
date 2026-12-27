@@ -455,7 +455,7 @@ def _(help_):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## The end, and what is next
+    ## What is next
 
     You have met the six constructors, `map`, `region`, `iterate`, `generate`, `sample` and `relation`, and the operators that
     combine them. Three more things:
@@ -467,7 +467,7 @@ def _(mo):
     - **Help.** `help(mi.atlas)` describes a function, and the
       [documentation](https://profconradi.github.io/mathillustrator/) shows many more examples.
 
-    Now choose an object that you would like to see, and write its definition.
+    **Next:** [Lesson 9 · Formulas](https://profconradi.github.io/mathillustrator/course-09-formulas.html), or `course/09_formulas.py` in the repository: definitions written as formulas, with SymPy doing the calculus.
     """)
 
 

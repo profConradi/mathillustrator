@@ -17,7 +17,7 @@ mi.iterate(lambda z, c: z**2 + c, c=c, on=mi.plane(-1.6, 1.6))
 
 **[Documentation](https://profconradi.github.io/mathillustrator/)** — the pages are live notebooks that run in the browser (WebAssembly).
 
-- [Course](https://profconradi.github.io/mathillustrator/course.html): eight lessons with exercises, checked as you write.
+- [Course](https://profconradi.github.io/mathillustrator/course.html): nine lessons with exercises, checked as you write.
 - [Gallery](https://profconradi.github.io/mathillustrator/gallery.html): 30 problems, each in at most five lines.
 - [Reference](https://profconradi.github.io/mathillustrator/reference.html)
 
@@ -41,7 +41,7 @@ mi.iterate(newton, roots=roots, on=mi.plane(-2, 2))
 pip install mathillustrator      # or: uv add mathillustrator
 ```
 
-Python 3.11 or later. To try it without installing anything, open the [documentation](https://profconradi.github.io/mathillustrator/): its pages run in the browser.
+Python 3.11 or later. To write definitions as SymPy formulas, install `mathillustrator[sympy]`. To try it without installing anything, open the [documentation](https://profconradi.github.io/mathillustrator/): its pages run in the browser.
 
 ## What it does
 
@@ -60,6 +60,14 @@ Operators combine objects:
 
 - `mi.atlas`: an invariant over parameter space;
 - `mi.contact_sheet`, `mi.compare`, `mi.overlay`, `mi.section`, `mi.project`, `mi.animate`.
+
+`mi.map`, `mi.region`, `mi.iterate` and `mi.relation` also accept a [SymPy](https://www.sympy.org) formula. A control goes straight into it, the picture shows it, and SymPy can compute derivatives for you:
+
+```python
+z = sp.Symbol("z")
+c = mi.param(-0.75 + 0.1j)
+mi.iterate(z**2 + c, on=mi.plane(-2, 2))     # the Julia set of z ↦ z² + c
+```
 
 `mi.theme("dark")`, written once in the setup cell, chooses the colours of the whole notebook ([palettes](https://profconradi.github.io/mathillustrator/colours.html)).
 

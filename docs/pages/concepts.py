@@ -71,6 +71,23 @@ def _(mo):
     | `rng` | `mi.sample` | the first argument: a NumPy random generator |
     | `steps` | `mi.sample` with a generator function | how many states the process advances |
 
+    ### Definitions as formulas
+
+    `mi.map`, `mi.region`, `mi.iterate` and `mi.relation` also accept a [SymPy](https://www.sympy.org)
+    formula (`pip install mathillustrator[sympy]`). A control made with `mi.param` is written in the formula
+    itself; the other symbols are the variables, in alphabetical order.
+
+    ```python
+    z, x, y = sp.symbols("z x y")
+    mi.iterate(z**2 + c)                      # variable z, parameter c (a control)
+    mi.region(sp.Eq(y**2, x**3 + a))          # variables x, y: the curve where the two sides are equal
+    mi.map(sp.Lambda((y, x), x - y))          # sp.Lambda fixes the order of the variables
+    ```
+
+    A relation is a set, a tuple a state of several variables or a vector field. The picture shows the
+    formula above it. The library only turns the formula into a function: a derivative such as
+    `f.diff(z)` is computed by SymPy, and special functions (`sp.zeta`) by SciPy, or more slowly by mpmath.
+
     ## Parameters become controls
 
     `mi.param(default, range)` declares a parameter. Its kind follows the default value; displayed, it is

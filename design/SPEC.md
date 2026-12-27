@@ -24,7 +24,7 @@ Every operator must work on every mode without special-case code.
 
 ## 2. Non-goals
 
-- **Not a CAS.** Symbolic and numerical computation stays with NumPy, SymPy, mpmath, SciPy. The library handles definition → rendering → exploration.
+- **Not a CAS.** Symbolic and numerical computation stays with NumPy, SymPy, mpmath, SciPy. The library handles definition → rendering → exploration. A definition may be written as a SymPy formula (December 2026): the library only translates it into a function, and any symbolic work, such as a derivative, is done by the user with SymPy.
 - **Not a gallery.** No object with a proper name inside the library (no `mandelbrot()`, `barnsley_fern()`, `lorenz()`). If one appears, it is a design defect.
 - **No 3D** in this phase. Objects in ℝⁿ with n ≥ 3 enter only through `project` / `section` onto the plane.
 

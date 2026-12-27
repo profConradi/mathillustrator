@@ -21,9 +21,13 @@ def bbox(xy: np.ndarray, equal: bool = False, pad: float = 0.08) -> tuple[float,
     return (x0 - pad * dx, x1 + pad * dx, y0 - pad * dy, y1 + pad * dy)
 
 
-def streamlines(field, extent, density: int = 22, steps: int = 30, alpha: int = 220, seed: int = 0):
-    """Evenly seeded streamlines of a planar field, integrated both ways with unit-speed midpoint steps.
+def streamlines(field, extent, density: int = 22, steps: int = 100, alpha: int = 220, seed: int = 0,
+                separation: float = 1.0):
+    """Evenly spaced streamlines of a planar field, integrated both ways with unit-speed midpoint steps.
 
+    Seeds lie on a jittered grid of ``density`` columns. The lines are traced together, then taken one by one in a
+    random (but fixed) order: a line stops where it enters a cell of side ``separation`` grid steps already crossed
+    by another line, and a line that stays too short is left out (Jobard and Lefer's idea, on a grid).
     Returns (lines, arrow_heads); colours encode the field speed at the seed.
     """
     x0, x1, y0, y1 = extent
@@ -61,27 +65,47 @@ def streamlines(field, extent, density: int = 22, steps: int = 30, alpha: int = 
         return out
 
     fwd, bwd = trace(1.0), trace(-1.0)
-    polys, arrows = [], []
-    for i in range(sx.size):
-        b = bwd[::-1, i]
-        f = fwd[:, i]
-        pts = np.concatenate([b[np.isfinite(b[:, 0])], [[sx[i], sy[i]]], f[np.isfinite(f[:, 0])]])
+
+    cell = separation * min(dx, dy)
+    gw, gh = max(1, int(np.ceil((x1 - x0) / cell))), max(1, int(np.ceil((y1 - y0) / cell)))
+    owner = np.full((gh, gw), -1)
+
+    def cells(pts):
+        cx = np.clip(((pts[:, 0] - x0) / cell).astype(int), 0, gw - 1)
+        cy = np.clip(((pts[:, 1] - y0) / cell).astype(int), 0, gh - 1)
+        return cy, cx
+
+    def until_taken(pts, i):
+        """The points before the first one in a cell that another line has crossed."""
+        pts = pts[np.isfinite(pts[:, 0])]
+        o = owner[cells(pts)]
+        taken = (o != -1) & (o != i)
+        return pts[: int(np.argmax(taken))] if taken.any() else pts
+
+    polys, arrows, kept = [], [], []
+    for i in rng.permutation(sx.size):
+        start = np.array([[sx[i], sy[i]]])
+        if owner[cells(start)][0] != -1:
+            continue
+        f, b = until_taken(fwd[:, i], i), until_taken(bwd[:, i], i)
+        pts = np.concatenate([b[::-1], start, f])
+        if len(pts) < 6:  # a stub: leave the space to a longer line
+            continue
+        owner[cells(pts)] = i
         polys.append(pts)
-        nf = np.isfinite(f[:, 0]).sum()
-        if nf >= 2 and speed[i] > 0:  # arrow head at the seed, pointing forward
-            tip = f[min(2, nf - 1)]
-            d = tip - np.array([sx[i], sy[i]])
+        kept.append(i)
+        arrow = np.zeros((0, 2))
+        if len(f) >= 3 and speed[i] > 0:  # arrow head at the seed, pointing forward
+            tip = f[2]
+            d = tip - start[0]
             n = np.linalg.norm(d)
             if n > 0:
                 d /= n
                 perp = np.array([-d[1], d[0]])
                 a = 0.9 * h
-                arrows.append(np.array([tip - a * d + 0.6 * a * perp, tip, tip - a * d - 0.6 * a * perp]))
-            else:
-                arrows.append(np.zeros((0, 2)))
-        else:
-            arrows.append(np.zeros((0, 2)))
-    colours = col.speed_colours(speed, alpha)
+                arrow = np.array([tip - a * d + 0.6 * a * perp, tip, tip - a * d - 0.6 * a * perp])
+        arrows.append(arrow)
+    colours = col.speed_colours(speed[np.array(kept, int)], alpha)
     return (Lines.join(polys, colors=colours, width=1.0),
             Lines.join(arrows, colors=colours, width=1.0))
 

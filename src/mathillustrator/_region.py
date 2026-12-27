@@ -193,8 +193,17 @@ def make_region(p: Callable, /, on=None, **params) -> Region:
 
     ``mi.region(lambda x, y: x**2 + y**2 < 1)`` a set; ``lambda x, y, a, b: y**2 - x**3 - a*x - b``
     the curve where it vanishes; a function returning integers (``np.argmin(...)``) a partition.
+
+    With SymPy: a relation is a set (``x**2 + y**2 < 1``, ``sp.And(...)``), ``sp.Eq(y**2, x**3 + a*x)``
+    the curve where the two sides are equal, and a plain expression the curve where it vanishes.
     """
-    return Region(p, on=on, **params)
+    from ._symbolic import adapt, explain
+
+    p, params = adapt(p, params)
+    try:
+        return Region(p, on=on, **params)
+    except TypeError as e:
+        raise explain(p, e) from None
 
 
 # =====================================================================================

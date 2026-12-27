@@ -289,7 +289,20 @@ def bind_object(v: Viewer, obj, base: int = 440, links=()) -> None:
 def show_object(obj, tag: str = "object") -> Any:
     v = viewer_slot(tag)
     bind_object(v, obj)
-    return _layout(v, obj.controls())
+    out = _layout(v, obj.controls())
+    cap = caption(obj)
+    return out if cap is None else mo.vstack([mo.md(f"${cap}$"), out], gap=0.25)
+
+
+def caption(obj) -> str | None:
+    """The formula of an object defined by a SymPy expression, in LaTeX; None otherwise."""
+    fn = getattr(obj, "fn", None)
+    if type(fn).__name__ != "SymbolicFunction":
+        return None
+    try:
+        return fn.caption(obj.mode, bool(getattr(obj, "flow", False)))
+    except Exception:  # a caption never stops a picture
+        return None
 
 
 # -- atlas ----------------------------------------------------------------------------

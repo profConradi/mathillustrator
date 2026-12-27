@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+**Definitions as formulas.** `mi.map`, `mi.region`, `mi.iterate` (also `start=`) and `mi.relation` accept a SymPy expression in place of a function: `mi.iterate(z**2 + c, on=mi.plane(-2, 2))`.
+
+- A control made with `mi.param` goes straight into the formula, without `c=c`. Its name is its label, or else the name of its variable in the notebook.
+- The other symbols are the variables, in alphabetical order; `sp.Lambda((y, x), ...)` gives another order.
+- A relation (`x**2 + y**2 < 1`, `sp.And(...)`) is a set, `sp.Eq(l, r)` the curve where the two sides are equal, a tuple a state of several variables or a vector field.
+- The picture shows the formula above it, and `describe()` reports it.
+- Special functions such as `sp.zeta` are computed with SciPy when it is installed, and otherwise with mpmath, more slowly and with a warning.
+- SymPy is optional: `pip install mathillustrator[sympy]`. It is imported only when a formula arrives, and lambdas work as before.
+
+**Vector fields:** the streamlines are evenly spaced. A line stops where it would come too close to another one, so fields are no longer drawn as a dense tangle, and the orbits of a flow stand out on them.
+
+**Course:** lesson 9, *Formulas*: tangents, equations, energies and the evolute of an ellipse, written with SymPy.
+
 ## 0.1.2 — 2026-12-22
 
 **Pictures that could be wrong**

@@ -65,6 +65,24 @@ def test_vector_field_gives_streamlines():
     assert np.isfinite(L.layers[0].xy).any()
 
 
+def test_streamlines_are_evenly_spaced():
+    """No cell of the spacing grid is crossed by two lines, and the lines cover the picture."""
+    from mathillustrator._geometry import streamlines
+
+    extent, density = (-2.0, 2.0, -2.0, 2.0), 24
+    lines, _ = streamlines(lambda x, y: (y, 0.5 - x**2), extent, density=density)
+    xy = lines.xy
+    breaks = np.flatnonzero(np.isnan(xy[:, 0]))
+    polys = [p for p in np.split(xy, breaks) if len(p[np.isfinite(p[:, 0])])]
+    cell = 4.0 / density
+    owner = {}
+    for i, p in enumerate(polys):
+        p = p[np.isfinite(p[:, 0])]
+        for c in {(int((x + 2) / cell), int((y + 2) / cell)) for x, y in p}:
+            assert owner.setdefault(c, i) == i
+    assert len(owner) > 0.6 * density**2  # few holes
+
+
 def test_graph_and_parametric_curve():
     g = mi.map(lambda x: np.sin(x), on=mi.interval(0, 6))
     assert g.output() == "scalar" and g.render().aspect == "auto"

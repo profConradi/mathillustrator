@@ -76,6 +76,26 @@ class Param(mo.ui.anywidget):
     def __repr__(self) -> str:
         return f"mi.param({self.value!r}, kind={self._mi_kind!r})"
 
+    # -- a control inside a SymPy formula: mi.iterate(z**2 + c) ------------------
+    def _sympy_(self):
+        from ._symbolic import to_symbol
+
+        return to_symbol(self)
+
+
+def _symbolic_op(name: str):
+    def op(self, *other):
+        return getattr(self._sympy_(), name)(*other)
+
+    op.__name__ = name
+    return op
+
+
+for _name in ("__add__", "__radd__", "__sub__", "__rsub__", "__mul__", "__rmul__", "__truediv__", "__rtruediv__",
+              "__pow__", "__rpow__", "__neg__", "__pos__", "__abs__", "__lt__", "__le__", "__gt__", "__ge__"):
+    setattr(Param, _name, _symbolic_op(_name))
+del _name
+
 
 def _running_cell():
     try:
@@ -149,6 +169,9 @@ def param(
     stack of matrices) gives editable cells (drag a cell sideways to change it),
     a string gives a text field and ``choices=[...]`` a dropdown. For a set of
     points that can grow and shrink, use :func:`points`.
+
+    A parameter can be written in a SymPy formula: ``mi.iterate(z**2 + c)``. Its symbol
+    is named after ``label``, or else after the variable that holds it.
     """
     w = ParamWidget(label=label)
     if choices is not None:

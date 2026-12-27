@@ -45,7 +45,8 @@ def _(mo):
     pip install mathillustrator      # or: uv add mathillustrator
     ```
 
-    It needs Python ≥ 3.11, marimo 0.26, NumPy ≥ 2 and Pillow. Then, in a notebook:
+    It needs Python ≥ 3.11, marimo 0.26, NumPy ≥ 2 and Pillow. To write definitions as formulas, install
+    `mathillustrator[sympy]`. Then, in a notebook:
 
     ```python
     import mathillustrator as mi
@@ -108,12 +109,33 @@ def _(julia, mi):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ## Definitions as formulas
+
+    A definition can also be a [SymPy](https://www.sympy.org) expression. A control made with `mi.param`
+    goes straight into the formula, without `c=c`; the other symbols are the variables, in alphabetical
+    order (`sp.Lambda((y, x), ...)` gives another order). The picture shows the formula above it.
+    """)
+
+
+@app.cell
+def _(c, mi):
+    import sympy as sp
+
+    z = sp.Symbol("z")
+    mi.iterate(z**2 + c, on=mi.plane(-1.6, 1.6))
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     ## What to keep in mind
 
     - **Definitions are vectorised.** The function receives NumPy arrays (a whole grid at once), so write
       `np.sin(z)`, `np.where(...)` rather than `math.sin` or `if`.
     - **Arguments are matched by name.** Keyword arguments of the constructor (`c=c`) are parameters; the
-      other arguments of the function are the variables, and the domain says what they are.
+      other arguments of the function are the variables, and the domain says what they are. In a formula,
+      the controls are the parameters and the other symbols the variables.
     - **The output decides the picture.** A complex result is a domain colouring, a pair `(x, y)` a vector
       field, a boolean a set, three components a surface in space ([Concepts](concepts.html)).
     - **The data is always there.** `obj.data()` returns the arrays behind a picture and

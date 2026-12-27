@@ -139,6 +139,23 @@ def _(mi):
     a_coef = mi.param(-1.0, (-3, 3), label="a")
     b_coef = mi.param(0.5, (-3, 3), label="b")
     mi.region(lambda x, y, a, b: y**2 - x**3 - a * x - b, a=a_coef, b=b_coef, on=mi.plane(-3, 3))
+    return a_coef, b_coef
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    The same curve written as a formula: with SymPy, `sp.Eq` states the equation itself, and the controls
+    enter it directly. Both pictures follow the same two sliders.
+    """)
+
+
+@app.cell
+def _(a_coef, b_coef, mi):
+    import sympy as sp
+
+    x, y = sp.symbols("x y")
+    mi.region(sp.Eq(y**2, x**3 + a_coef*x + b_coef), on=mi.plane(-3, 3))
     return
 
 

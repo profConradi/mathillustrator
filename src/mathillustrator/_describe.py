@@ -199,6 +199,9 @@ def _header(obj) -> dict:
 
 def definition(fn) -> str:
     """The definition as written: the lambda's text, or a def's source (or its signature)."""
+    text = getattr(fn, "text", None)
+    if callable(text) and type(fn).__name__ == "SymbolicFunction":  # a SymPy formula
+        return text()
     name = getattr(fn, "__name__", type(fn).__name__)
     try:
         src = textwrap.dedent(inspect.getsource(fn))
